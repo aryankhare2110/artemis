@@ -175,7 +175,7 @@ A typical split has about 2,500 queries: about 770 hyena and 1,735 leopard, of w
 | # | File | Model | Validation MAP@5 (weighted) | Public leaderboard | Tag |
 |---|---|---|---|---|---|
 | 1 | `submissions/sub-01-v0-2026-11-22.csv` | probe: `new_individual` for every photo (copy of `sample_submission.csv`) | 0.513 (equals the assumed new share) | **0.31113** | tag pending |
-| 2 | `submissions/sub-02-v1-2026-11-22.csv` | v1 baseline | 0.841 ± 0.020 | not uploaded | not tagged |
+| 2 | `submissions/sub-02-v1-2026-11-22.csv` | v1 baseline | 0.841 ± 0.020 (40% / 60% new-animal split) | **0.768** | not tagged |
 
 Both files pass the checker (`python3 scripts/20_make_submission.py check <file>`). The probe gets one warning, "fewer than 5 labels", which is expected for a probe.
 
@@ -248,7 +248,7 @@ The threshold is the only setting learned from data (D-019).
 
 **On the real test**, v1 puts `new_individual` first for 49.4% of photos (hyena 51.9%, leopard 47.5%). On validation the figures are 56.2% for hyenas and 52.1% for leopards. That's similar, which suggests the split isn't far off. The test may contain slightly fewer new animals than we assumed.
 
-**Public leaderboard:** not uploaded yet.
+**Public leaderboard (2026-11-22):** v1 scored **0.768**. This is about **0.457** higher than the v0 probe's 0.31113, showing a substantial improvement over predicting `new_individual` for every photo. The public leaderboard uses only a random 30% of test photos [PS p.10–11], so this is not the final-test score. It is also below the roughly 0.82 local estimate for a 31% new-animal share (§3); treat that gap as a reason to check validation realism, not to tune repeatedly against the public leaderboard.
 
 **The three biggest kinds of mistakes** (all lost points over the 5 report seeds)
 
