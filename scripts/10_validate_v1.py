@@ -210,8 +210,10 @@ print(f"\nwhen the top-ranked animal is wrong, it is one of the {len(big)} anima
 # 4. How much does the best threshold depend on the assumed share of new animals?
 # --------------------------------------------------------------------------
 print("\n== THRESHOLD vs ASSUMED NEW-ANIMAL SHARE (seeds 0-4) ==")
-for shares in [{"hyena": 0.25, "leopard": 0.45}, {"hyena": 0.40, "leopard": 0.60},
-               {"hyena": 0.55, "leopard": 0.75}]:
+# 31% / 31% = the probe's public score (submission #1, 0.31113), split evenly across species
+# because the probe gives one combined number.
+for shares in [{"hyena": 0.25, "leopard": 0.45}, {"hyena": 0.31, "leopard": 0.31},
+               {"hyena": 0.40, "leopard": 0.60}, {"hyena": 0.55, "leopard": 0.75}]:
     runs = []
     for seed in TUNE_SEEDS:
         s = make_split(train, groups, seed, new_share=shares)

@@ -48,6 +48,7 @@ Shared code lives in `src/reid/`.
 
 **Course admin** [INSTR]
 - Kaggle deadline: **27 Nov 2026**. "Only the final submission made before the deadline will be considered."
+- Kaggle allows **3 submissions per day** (shown on the competition page). That's at most 18 from 22 to 27 Nov, depending on when the daily count resets and the deadline time (Q-09). Keep at least one slot free on the last day for the final, best model.
 - Presentation: 10 Dec 2026.
 - Every Kaggle submission gets a git tag "with a uniquely identifiable submission / version number… along with the submission date" (D-010).
 - Each member commits their own work; there is a team penalty if contributions aren't recorded in GitHub.
@@ -121,7 +122,10 @@ The largest animal is LEO0639 with 391 photos.
    - 15.3% of train photos have a near-identical twin in train (similarity above 0.9).
    - Only 1.0% of test photos have one in train.
    - So test photos seem to come from different occasions than train photos of the same animal. A random hold-out of train photos would be too easy (§3).
-2. **Roughly 40–60% of test photos are probably new animals.** This estimate compares the test's best-match similarities with train's; about 40% of hyenas and 60% of leopards. It's a ballpark, and the probe submission will measure it (D-018).
+2. **Only about 31% of test photos are new animals.** The probe submission (D-018) scored **0.31113** on the public leaderboard. With `new_individual` as the only guess, that score *is* the share of new animals among the public 30% of test photos (likely range 0.28–0.34).
+   - Our earlier estimate from similarities was 40–60%, which was too high.
+   - The likely reason is surprise 1: known animals in the test have no burst-twins in train, so their best matches are weaker and they *look* new.
+   - The probe gives one number for both species, so we don't yet know the hyena and leopard shares separately (Q-12).
 3. **53% of test photos are closest to another test photo,** so test photos often come in groups of the same animal. We don't use this yet (D-008, Q-04).
 
 ![Best-match similarity](../figures/best_match_similarity.png)
@@ -139,7 +143,7 @@ The largest animal is LEO0639 with 391 photos.
 **How the split works (D-012)**, in `src/reid/validation.py`:
 1. **Hide whole animals as "new".** For each species, hide 20% of the animals completely. Their photos become queries whose answer is `new_individual`.
 2. **Hide groups of near-duplicates as "known" queries.** For each remaining animal, link its near-identical photos (cosine similarity above 0.85) into groups, and hide 30% of the groups. Hiding whole groups stops a photo being matched to its own burst-twin. Every animal keeps at least one group in the gallery.
-3. **Set the new-animal share per species.** For each species, keep a random subset of queries so that new animals make up **40% of hyena queries and 60% of leopard queries**. Unused photos go nowhere, so nothing leaks. We'll revisit these shares after the probe submission.
+3. **Set the new-animal share per species.** For each species, keep a random subset of queries so that new animals make up **40% of hyena queries and 60% of leopard queries**. Unused photos go nowhere, so nothing leaks. **The probe measured about 31% overall**, so D-020 proposes switching to 31% for both species.
 4. **Separate seeds for tuning and reporting.** Thresholds and other settings are tuned on seeds 0–4. Scores are reported on seeds 100–104 as mean ± standard deviation.
 5. **Breakdowns.** Every report is broken down by species, by known vs new, and by how many gallery photos the true animal has. We also give a **weighted score** that re-weights the species to the test's mix (56.4% leopard, 43.6% hyena). That is our headline number.
 
@@ -157,7 +161,8 @@ A typical split has about 2,500 queries: about 770 hyena and 1,735 leopard, of w
 
 **Known limitations**
 - **Single-photo animals can't be "known" queries.** Hiding their only photo leaves nothing to match, so they only ever appear as new animals. The 102 single-photo animals (99 of them leopards) are therefore never tested as known.
-- **The new-animal share is an assumption** (40% / 60%) until the probe result arrives. The v1 threshold is fairly robust to it (§4, v1).
+- **The new-animal share was too high.** The split assumed 40% / 60%, but the probe says about 31% overall. All v1 numbers below use 40% / 60% unless stated otherwise. At 31%, v1's local score drops to about 0.82 (§4, v1). The v1 threshold is fairly robust to the share.
+- **Validation may still be easier than the test for known animals.** Even at the threshold that fits 31% new animals, v1 puts `new_individual` first for about 43% of test photos. Some known test animals must therefore look less familiar than our validation's known queries do.
 - **Big leopards dominate the known queries.** Two-thirds of known queries (about 770 of 1,160) are animals with 11 or more gallery photos. If the test's known animals are mostly small ones, validation will be optimistic.
 - **The grouping threshold of 0.85 was chosen by comparing with *unlabelled* test features.** Q-04 asks whether that's acceptable.
 
@@ -169,7 +174,7 @@ A typical split has about 2,500 queries: about 770 hyena and 1,735 leopard, of w
 
 | # | File | Model | Validation MAP@5 (weighted) | Public leaderboard | Tag |
 |---|---|---|---|---|---|
-| 1 | `submissions/sub-01-v0-2026-11-22.csv` | probe: `new_individual` for every photo (copy of `sample_submission.csv`) | 0.513 (equals the assumed new share) | not uploaded | not tagged |
+| 1 | `submissions/sub-01-v0-2026-11-22.csv` | probe: `new_individual` for every photo (copy of `sample_submission.csv`) | 0.513 (equals the assumed new share) | **0.31113** | tag pending |
 | 2 | `submissions/sub-02-v1-2026-11-22.csv` | v1 baseline | 0.841 ± 0.020 | not uploaded | not tagged |
 
 Both files pass the checker (`python3 scripts/20_make_submission.py check <file>`). The probe gets one warning, "fewer than 5 labels", which is expected for a probe.
@@ -188,7 +193,7 @@ git push origin sub-01-v0-2026-11-22
 
 If you upload on a different day, put that date in both the file name and the tag. Submission #2 follows the same pattern with `sub-02-v1-<date>`.
 
-**What the probe tells us.** With `new_individual` first everywhere, a photo scores 1 if its animal is new and 0 otherwise. So the public score *is* the share of new animals among the public 30% of test photos (about 840 photos, ±0.035 at 95% confidence). It's one combined number for both species (see Q-12).
+**What the probe tells us.** With `new_individual` first everywhere, a photo scores 1 if its animal is new and 0 otherwise. So the public score *is* the share of new animals among the public 30% of test photos (about 840 photos, ±0.035 at 95% confidence). It's one combined number for both species (see Q-12). **Result: 0.31113, so about 31% of test photos are new animals** (§2).
 
 ### v1: nearest-neighbour ranking + one threshold
 
@@ -212,10 +217,12 @@ The threshold is the only setting learned from data (D-019).
 | Assumed new share (hyena / leopard) | Best threshold | MAP@5 at best | MAP@5 at v1's 0.525 |
 |---|---|---|---|
 | 25% / 45% | 0.495 | 0.813 | 0.811 |
-| 40% / 60% (current) | 0.525 | 0.855 | 0.855 |
+| **31% / 31% (probe result)** | **0.495** | **0.817** | **0.815** |
+| 40% / 60% (used for v1) | 0.525 | 0.855 | 0.855 |
 | 55% / 75% | 0.595 | 0.869 | 0.857 |
 
   If the share is wrong, v1 loses at most about 0.012, so it is fairly robust.
+- **After the probe:** with the measured 31% share, retuning the threshold would gain only about 0.002 locally (0.817 vs 0.815). So v1 is submitted unchanged as the baseline. With 31% new animals, its expected local score is about **0.82**, not 0.84.
 
 **Validation results** (threshold 0.525, report seeds 100–104)
 
@@ -391,7 +398,7 @@ Rules for this log:
   - With per-species shares, the split's best-match profile matches the test better than before: 90th percentile 0.784 vs 0.778, and 7.9% vs 7.4% above 0.8 (§3).
 - **Known limitation:** single-photo animals can't be "known" queries (§3).
 - **Alternatives:** A flat 50% share (D-004).
-- **Status:** accepted (team decision 2026-11-22)
+- **Status:** accepted (team decision 2026-11-22). D-020 proposes replacing it after the probe result.
 
 **D-013 · 2026-11-22 · One project document**
 - **Decision:**
@@ -462,7 +469,8 @@ Rules for this log:
 - **Decision:** Upload `sample_submission.csv` unchanged as submission #1. Its public score equals the share of new animals among the public 30% of test photos.
 - **Why:** That share sets the validation mix (D-012) and the v1 threshold (D-019).
 - **Alternatives:** Rely on our rough estimate (§2) without measuring.
-- **Status:** accepted (team decision). The file is ready but not uploaded (§4).
+- **Result (2026-11-22):** public score 0.31113, so about 31% of test photos are new, against our estimate of about 51% (§2). This led to D-020.
+- **Status:** accepted (team decision). Uploaded 2026-11-22.
 
 **D-019 · 2026-11-22 · v1 threshold = 0.525, tuned on validation seeds 0–4**
 - **Decision:**
@@ -478,6 +486,15 @@ Rules for this log:
   - Tuning on the public leaderboard: it only sees 30% of test and invites overfitting.
 - **Status:** proposed
 
+**D-020 · 2026-11-22 · Validation: 31% new animals for both species**
+- **Decision:** Set the validation split's new-animal share to 31% for hyena and for leopard, replacing the 40% / 60% in D-012. Everything else in the split stays the same. Use it for all tuning from v2 onwards. v1 keeps its threshold (D-019) so it stays the documented baseline.
+- **Why:** The probe measured about 31% new animals among the public test photos (D-018, public score 0.31113).
+- **Alternatives:**
+  - Keep 40% / 60%: now known to be too high.
+  - Scale the old per-species gap down, e.g. 22% / 38%: that gap came from the estimate that just proved wrong, so it isn't trustworthy.
+  - A second probe for the per-species shares (Q-12): costs a submission.
+- **Status:** proposed. If accepted, D-012 becomes "replaced by D-020".
+
 ---
 
 ## 6. Open questions
@@ -487,14 +504,14 @@ Rules for this log:
 | # | Question | Why it matters | Who |
 |---|---|---|---|
 | Q-02 | The PDF asks for "three model versions in the final submission", but also says "only the final submission… will be considered". We assume the last Kaggle upload should be our best model and the notebook regenerates all three CSVs. Correct? | Which file we upload last | TA |
-| Q-03 | Is the Kaggle submission a CSV upload, or does a Kaggle notebook have to run? | How we package code (D-015) | TA |
+| Q-03 | Kaggle accepts both a **file upload** and a **notebook** submission (checked on the submit page, 2026-11-22). But the instructions talk about "the notebook submitted on Kaggle" [INSTR 1a, 1c]. Must each submission come from a Kaggle notebook, or is a CSV upload with the code tagged in Git enough? | How we package and submit every model (D-015) | TA |
 | Q-04 | May we use test features *without labels*? Examples: grouping test photos, or choosing the validation grouping threshold by comparing with test (§3). Our section neither allows nor forbids it. | Possibly a big gain; validation design | TA (asked) |
 | Q-06 | Is `aryankhare2110/ml-project-implementation` the group representative's repo, and has the TA been added as a collaborator? | Rule [INSTR 1a–b] | Team |
 | Q-07 | Our section only bans LLMs "to generate predictions or labels". It doesn't explicitly allow AI coding assistants. Is that confirmed? | We use one | TA (asked) |
 | Q-09 | What time and time zone is the 27 Nov deadline? | Planning the last upload | TA |
 | Q-10 | The Kaggle competition includes `train_images_hyena/` and `train_images_leopard/` (train photos only, no test photos), but the PDF says "You do not get the images" and that the provided features are "the only representation of the images you may use". Is any use allowed, for example *looking* at a few train photos during error analysis to explain mistakes? Until the TA says yes, nobody opens them (D-017). | Academic-misconduct risk vs. clearer error analysis for the report | TA |
 | Q-11 | 1,867 photos have 501–504 SIFT keypoints, but the PDF says "up to 500". Low priority. | Harmless for us; just a mismatch | — |
-| Q-12 | The probe gives one combined new-animal share. A second probe (`new_individual` for hyena rows, a dummy label that never scores for leopard rows) would give the hyena share, and the leopard share follows from the first probe. Worth one more submission? | Per-species validation mix (D-012) | Team |
+| Q-12 | The first probe gave 31% overall (D-018). A second probe (`new_individual` for hyena rows, a dummy label that never scores for leopard rows) would give the hyena share, and the leopard share then follows. Worth one more submission? It matters most if v2 uses a separate threshold per species. | Per-species validation mix (D-020) | Team |
 | Q-13 | The tagging rule says "the corresponding **notebook** must be tagged". For the probe and v1 we tag the commit holding the code and CSV, but there's no notebook yet. Is that enough, or does each submission need its own notebook? | Compliance with [INSTR 1c] | TA |
 
 **Resolved**
