@@ -15,5 +15,6 @@ join krlo phir change ho jayega
 
 ## results:
 **version| local | kaggle**
-v0: 
-v1: 
+v0 | 0.513 | 0.31113
+v1 | 0.820 | 0.768
+v1.4 | 0.828 | 0.78436
