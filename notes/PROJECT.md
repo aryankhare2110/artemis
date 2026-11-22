@@ -182,7 +182,7 @@ Validation scores depend on the split, so each one names its setup. "40/60" is t
 |---|---|---|---|---|---|
 | 1 | `submissions/sub-01-v0-2026-11-22.csv` | probe: `new_individual` for every photo (copy of `sample_submission.csv`) | 0.513 (40/60); equals the assumed new share | **0.31113** | to do |
 | 2 | `submissions/sub-02-v1-2026-11-22.csv` | v1 baseline | 0.841 ± 0.020 (40/60); 0.831 ± 0.012 (31/31); 0.809 / 0.830 (A→B / B→A) | **0.768** | to do |
-| 3 | `submissions/sub-03-v1.4-2026-11-22.csv` | v1.4: learned `new_individual` placement | 0.816 / 0.840 (A→B / B→A) | not uploaded | — |
+| 3 | `submissions/sub-03-v1.4-2026-11-22.csv` | v1.4: learned `new_individual` placement | 0.816 / 0.840 (A→B / B→A) | **0.78436** | to do |
 
 All three CSVs pass the checker (`python3 scripts/20_make_submission.py check <file>`). The probe gets one warning, "fewer than 5 labels", which is expected for a probe.
 
@@ -193,7 +193,7 @@ git tag -a sub-NN-vX-YYYY-MM-DD -m "Kaggle submission #NN, YYYY-MM-DD: <model>. 
 git push origin sub-NN-vX-YYYY-MM-DD
 ```
 
-If you upload on a different day from the one in the file name, rename the file so both use the upload date. **Still to do:** tag #1 (`sub-01-v0-2026-11-22`) and #2 (`sub-02-v1-2026-11-22`).
+If you upload on a different day from the one in the file name, rename the file so both use the upload date. **Still to do:** tag #1 (`sub-01-v0-2026-11-22`), #2 (`sub-02-v1-2026-11-22`) and #3 (`sub-03-v1.4-2026-11-22`).
 
 **What the probe tells us.** With `new_individual` first everywhere, a photo scores 1 if its animal is new and 0 otherwise. So the public score *is* the share of new animals among the public 30% of test photos (about 840 photos, ±0.035 at 95% confidence). It's one combined number for both species (see Q-12). **Result: 0.31113, so about 31% of test photos are new animals** (§2).
 
@@ -340,7 +340,8 @@ It is trained on validation queries from the 31/31 split (seeds 0–4). For the 
 - Regenerating the file on another computer can flip `new_individual` between 1st and 2nd for a couple of near-tie rows (2 of 2,791 on one laptop). This comes from tiny floating-point differences. Upload the committed file.
 
 **What it shows**
-- v1.4 gains about **+0.01**. One fold is consistent (± 0.003); the other is within noise (± 0.017). The file is ready but not uploaded. A public change smaller than about ±0.01 won't tell us much.
+- v1.4 gains about **+0.01** locally. One fold is consistent (± 0.003); the other is within noise (± 0.017).
+- **Public leaderboard (2026-11-22): 0.78436**, which is **+0.016** over v1's 0.768. That's in line with the local gain, so the placement model carries over to the test. The gap to the local score (about 0.83) remains.
 - Mistakes A + B (deciding new vs known) were 90% of v1's lost points, yet placing `new_individual` smartly recovers only about 0.01. **The similarity scores themselves don't separate new animals from known ones well.** So the next real gain has to come from better scores (suggestions 2 and 3 above), not from more work on placement.
 
 ### v2
@@ -583,7 +584,8 @@ Rules for this log:
 - **Alternatives:**
   - Per-species thresholds: no reliable gain (v1.2, v1.3).
   - Keep v1's rank 1-or-2 rule: simpler, about 0.01 lower.
-- **Status:** proposed (built by the team; team to accept). Not uploaded yet. Whether it counts as one of the three versions is Q-14.
+- **Result (2026-11-22):** submission #3, public score 0.78436 (v1: 0.768).
+- **Status:** proposed (built by the team; team to accept). Whether it counts as one of the three versions is Q-14.
 
 ---
 
