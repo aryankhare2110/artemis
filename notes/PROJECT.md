@@ -1,0 +1,503 @@
+# Wildlife Re-Identification: project document
+
+This is the team's single project document. Findings, results and decisions go into the right section below rather than into new files. Decisions are numbered **D-0XX** (see §5) and open questions **Q-XX** (see §6).
+
+**Where numbers come from:** every number is printed by one of these scripts, run from the repository root:
+
+| Script | What it does |
+|---|---|
+| `scripts/01_explore_data.py` | data exploration |
+| `scripts/02_validation_split_check.py` | evidence for the validation design |
+| `scripts/10_validate_v1.py` | v1 tuning, scores and mistakes |
+| `scripts/20_make_submission.py` | writes and checks the submission CSVs |
+
+Shared code lives in `src/reid/`.
+
+**PDF references:** [PS p.N] means page N of `classroom-docs/problem-statements.pdf` (our problem is pp. 9–12). [INSTR] means `classroom-docs/project-instructions.pdf`.
+
+---
+
+## 1. Task and rules
+
+**Task.** For each of the 2,791 test photos of a spotted hyena or leopard, we guess which known animal it is (e.g. `LEO0317`), or `new_individual` if it isn't in the training catalogue. We never see the photos. We only get numbers computed from them:
+- a 2,152-number *global descriptor* per photo,
+- *SIFT keypoints*: up to about 500 spots per photo, each with an (x, y) position and a 128-number description,
+- the species and (usually) the viewpoint.
+
+**Score: MAP@5.** We give up to 5 guesses per photo, best first. A photo earns 1, ½, ⅓, ¼ or ⅕ if the right answer is guess 1, 2, 3, 4 or 5, and 0 otherwise. The score is the average over photos. Only the first correct guess counts, so wrong extra guesses cost nothing. The public leaderboard uses a random 30% of test photos; the final ranking uses the other 70% [PS p.10–11].
+
+**Submission.** A CSV with columns `id,predictions`, one row per test id. Each row has 1–5 space-separated labels with no repeats. Each label is a train identity of the photo's species, or `new_individual` [PS p.10].
+
+**Rules that shape our code** [PS p.11–12]. "These rules are enforced. Breaking them is treated as academic misconduct."
+- "The provided features are the only representation of the images you may use."
+- Not allowed:
+  - "Computing new features from images, and any pre-trained model"
+  - other data, including "trying to identify or download an original source"
+  - "Deep-learning frameworks (PyTorch, TensorFlow, Keras, JAX), and convolutional, recurrent or attention layers"
+  - AutoML
+  - "Using large language models to generate predictions or labels"
+  - hand-labelling, or sharing between teams
+- Allowed methods:
+  - linear and logistic models, LDA (also as a projection), k-nearest neighbours and distance-based retrieval
+  - kernel methods and SVMs, metric learning with linear projections
+  - clustering (including graph clustering), PCA
+  - trees and boosting, MLPs trained from scratch
+  - "Classical keypoint matching on the provided SIFT descriptors… ratio test, RANSAC"
+- Allowed libraries: numpy, pandas, scipy, scikit-learn, statsmodels, imbalanced-learn, xgboost, lightgbm, catboost, networkx, opencv-python (keypoint matching only), faiss-cpu, matplotlib, seaborn. "Ask the TA team before using anything else."
+- Installed and used so far: Python 3.13.7, numpy 2.1.1, pandas 2.3.3, scipy 1.17.1, matplotlib 3.10.7. scikit-learn 1.9.1 is installed but not used yet.
+
+**Course admin** [INSTR]
+- Kaggle deadline: **27 Nov 2026**. "Only the final submission made before the deadline will be considered."
+- Presentation: 10 Dec 2026.
+- Every Kaggle submission gets a git tag "with a uniquely identifiable submission / version number… along with the submission date" (D-010).
+- Each member commits their own work; there is a team penalty if contributions aren't recorded in GitHub.
+- The final notebook "must contain only":
+  - code generating CSVs for the three models,
+  - an analysis of improvements over the baseline,
+  - markdown recording intermediate results.
+- Grading covers five factors with undisclosed weights: leaderboard rank, gains across three versions, data and error analysis, individual contributions, and everyone being able to explain everything.
+
+---
+
+## 2. Data findings
+
+**Files and how they join**
+
+| File | Contents |
+|---|---|
+| `train.csv` | 7,163 photos: `id, species, viewpoint, identity` |
+| `test.csv` | 2,791 photos: `id, species, viewpoint` |
+| `miewid_features.npy` | 9,954 × 2,152 float32, one row per photo |
+| `miewid_ids.csv` | the id for each feature row: train ids in order, then test ids |
+| `sift_features_train.npz`, `sift_features_test.npz` | per photo, `<id>_xy` (n × 2 float32) and `<id>_desc` (n × 128 uint8), exactly as the PDF describes; every train and test id is covered, with nothing missing or extra |
+| `sample_submission.csv` | `new_individual` for every test id; ids match `test.csv` |
+
+- All ids are unique, train and test share none, and the descriptors have no NaN or infinite values.
+- The SIFT data arrived as **unzipped folders** of `.npy` files with the `.npz` names, about 600 MB in total, not as single `.npz` files. The loader handles both forms (D-016).
+
+**Species.** Train is 73.3% leopard (5,251) and 26.7% hyena (1,912). **Test is 56.4% leopard and 43.6% hyena**, so it has proportionally more hyenas. Identity prefixes always match species (HYE = hyena, LEO = leopard).
+
+**Identities (animals).** There are 550 in total: 205 hyenas and 345 leopards.
+
+| | Hyena | Leopard |
+|---|---|---|
+| Median photos per animal | 6 | 3 |
+| Animals with only 1 photo | 3 (1.5%) | 99 (28.7%) |
+| Animals with 2 photos | 6 | 51 |
+| Animals with 51+ photos | 3 | 18 (62% of all leopard photos) |
+
+The largest animal is LEO0639 with 391 photos.
+
+**Viewpoint**
+- Missing for 136 train and 42 test photos, all leopards.
+- Only hyenas use the diagonal labels (frontleft and so on) and `up`. Leopards use left, right, front, back and down.
+- Test has more left and right views than train (79% vs 69%).
+- 80.1% of animals with 2 or more photos have both a left and a right photo. These show different sides of the coat.
+
+**Global descriptor**
+- Rows are not unit length (lengths range from 48 to 239), so we scale them to length 1 and compare with cosine similarity (D-003).
+- There is one exact duplicate: two photos of LEO0032.
+- **Sanity check:** treating each train photo as a query, the most similar other train photo is the same animal 86.0% of the time. That falls to 26.3% for animals with only 2 photos and rises to 93.1% for animals with 51 or more.
+
+**SIFT keypoints**
+
+| | Mean per photo | Fewer than 500 | Fewer than 50 | None |
+|---|---|---|---|---|
+| Train hyena | 395 | 32.7% | 10.9% | 37 |
+| Train leopard | 469 | 12.4% | 2.0% | 24 |
+| Test hyena | 391 | 35.2% | 10.1% | 22 |
+| Test leopard | 463 | 13.6% | 3.4% | 13 |
+| **All train / all test** | — | 17.8% / 23.0% | 4.4% / 6.3% | 61 / 35 |
+
+- This matches the PDF: "about a fifth" have fewer than 500, "about 5%" have fewer than 50, and "a few" have none.
+- **Hyena photos have far fewer keypoints than leopard photos.**
+- Leopard photos with a missing viewpoint are weak: 21% have fewer than 50 keypoints (mean 329). Other leopard viewpoints have only 0–3% below 50.
+- All locations fall between 2.3 and 509.2 pixels, consistent with the PDF's maximum of 512.
+- 1,867 photos have 501–504 keypoints, slightly more than the PDF's "up to 500". This is harmless (Q-11).
+- 25.5% of keypoints share their (x, y) position with another keypoint of the same photo, with a different descriptor. That's normal SIFT behaviour when one spot gets several orientations. It will matter when we do geometric matching.
+
+**Surprises that shape everything else**
+1. **Train contains bursts of near-identical photos; test doesn't.**
+   - 15.3% of train photos have a near-identical twin in train (similarity above 0.9).
+   - Only 1.0% of test photos have one in train.
+   - So test photos seem to come from different occasions than train photos of the same animal. A random hold-out of train photos would be too easy (§3).
+2. **Roughly 40–60% of test photos are probably new animals.** This estimate compares the test's best-match similarities with train's; about 40% of hyenas and 60% of leopards. It's a ballpark, and the probe submission will measure it (D-018).
+3. **53% of test photos are closest to another test photo,** so test photos often come in groups of the same animal. We don't use this yet (D-008, Q-04).
+
+![Best-match similarity](../figures/best_match_similarity.png)
+
+*How close each photo's best match in train is. Blue: known animals, from the leave-one-out check. Orange: the same photos with their own animal hidden, so they act like new animals. Green: test photos. Test sits between the two, and its "known" bump is lower than train's because test has no burst-twins.*
+
+**The training photos (`train_images_*/`).** These come with the Kaggle competition download: 1,912 hyena and 5,251 leopard `.jpg` files, matching train exactly. There are **no test photos**. The PDF says "You do not get the images" and allows only the provided features [PS p.9, p.11]. **We do not open or use them.** They also couldn't help prediction: nothing computed from a photo exists for the test set. They are excluded from git (D-017, Q-10).
+
+---
+
+## 3. Validation setup
+
+**Why we need it.** There is no validation file [PS p.10], and the public leaderboard sees only 30% of test. So we score ourselves on a pretend test cut out of train.
+
+**How the split works (D-012)**, in `src/reid/validation.py`:
+1. **Hide whole animals as "new".** For each species, hide 20% of the animals completely. Their photos become queries whose answer is `new_individual`.
+2. **Hide groups of near-duplicates as "known" queries.** For each remaining animal, link its near-identical photos (cosine similarity above 0.85) into groups, and hide 30% of the groups. Hiding whole groups stops a photo being matched to its own burst-twin. Every animal keeps at least one group in the gallery.
+3. **Set the new-animal share per species.** For each species, keep a random subset of queries so that new animals make up **40% of hyena queries and 60% of leopard queries**. Unused photos go nowhere, so nothing leaks. We'll revisit these shares after the probe submission.
+4. **Separate seeds for tuning and reporting.** Thresholds and other settings are tuned on seeds 0–4. Scores are reported on seeds 100–104 as mean ± standard deviation.
+5. **Breakdowns.** Every report is broken down by species, by known vs new, and by how many gallery photos the true animal has. We also give a **weighted score** that re-weights the species to the test's mix (56.4% leopard, 43.6% hyena). That is our headline number.
+
+A typical split has about 2,500 queries: about 770 hyena and 1,735 leopard, of which about 1,160 are known and 1,350 new.
+
+**Why it resembles the real test.** We can't compare labels, but we can compare how close each query's best gallery match is, which needs no labels:
+
+| Split design (seeds 0–2) | Median | 90th percentile | Share above 0.8 | Share above 0.9 |
+|---|---|---|---|---|
+| **Real test → train** | **0.528** | **0.778** | **7.4%** | **1.0%** |
+| Random photo hold-out | 0.514 | 0.837 | 13.0% | 5.3% ❌ too easy |
+| Groups at 0.80 | 0.493 | 0.737 | 0.3% | 0.0% ❌ too hard |
+| **Groups at 0.85 (chosen)** | **0.504** | **0.784** | **7.9%** | **0.3%** ✅ |
+| Groups at 0.90 | 0.508 | 0.816 | 11.8% | 0.1% |
+
+**Known limitations**
+- **Single-photo animals can't be "known" queries.** Hiding their only photo leaves nothing to match, so they only ever appear as new animals. The 102 single-photo animals (99 of them leopards) are therefore never tested as known.
+- **The new-animal share is an assumption** (40% / 60%) until the probe result arrives. The v1 threshold is fairly robust to it (§4, v1).
+- **Big leopards dominate the known queries.** Two-thirds of known queries (about 770 of 1,160) are animals with 11 or more gallery photos. If the test's known animals are mostly small ones, validation will be optimistic.
+- **The grouping threshold of 0.85 was chosen by comparing with *unlabelled* test features.** Q-04 asks whether that's acceptable.
+
+---
+
+## 4. Models and results
+
+### Submissions
+
+| # | File | Model | Validation MAP@5 (weighted) | Public leaderboard | Tag |
+|---|---|---|---|---|---|
+| 1 | `submissions/sub-01-v0-2026-11-22.csv` | probe: `new_individual` for every photo (copy of `sample_submission.csv`) | 0.513 (equals the assumed new share) | not uploaded | not tagged |
+| 2 | `submissions/sub-02-v1-2026-11-22.csv` | v1 baseline | 0.841 ± 0.020 | not uploaded | not tagged |
+
+Both files pass the checker (`python3 scripts/20_make_submission.py check <file>`). The probe gets one warning, "fewer than 5 labels", which is expected for a probe.
+
+**How to submit and tag #1** (do this yourselves; nothing has been uploaded, committed or tagged):
+
+```bash
+# 1. Commit the code and the CSV (each person commits their own work)
+git add .gitignore notes/PROJECT.md src scripts figures submissions/sub-01-v0-2026-11-22.csv
+git commit -m "Submission #1: probe (new_individual for every test image)"
+# 2. Upload submissions/sub-01-v0-2026-11-22.csv on Kaggle and note the public score
+# 3. Tag the commit with the public score, then push the tag
+git tag -a sub-01-v0-2026-11-22 -m "Kaggle submission #1, 2026-11-22: probe, new_individual for every test image (copy of sample_submission.csv). Public MAP@5: <score>"
+git push origin sub-01-v0-2026-11-22
+```
+
+If you upload on a different day, put that date in both the file name and the tag. Submission #2 follows the same pattern with `sub-02-v1-<date>`.
+
+**What the probe tells us.** With `new_individual` first everywhere, a photo scores 1 if its animal is new and 0 otherwise. So the public score *is* the share of new animals among the public 30% of test photos (about 840 photos, ±0.035 at 95% confidence). It's one combined number for both species (see Q-12).
+
+### v1: nearest-neighbour ranking + one threshold
+
+**How it works** (`src/reid/models/v1_knn.py`, D-007):
+1. Scale each photo's descriptor to length 1.
+2. Give every animal of the same species a score: the similarity of its single closest gallery photo.
+3. Rank animals by that score.
+4. If the best score is below **0.525**, put `new_individual` first; otherwise put it second. Fill the remaining slots with the next-best animals, so there are always 5 guesses.
+
+The threshold is the only setting learned from data (D-019).
+
+**Choosing the threshold** (validation seeds 0–4, weighted MAP@5)
+
+| Threshold | 0.45 | 0.50 | **0.525** | 0.55 | 0.60 | 0.65 |
+|---|---|---|---|---|---|---|
+| MAP@5 | 0.810 | 0.850 | **0.855** | 0.853 | 0.842 | 0.825 |
+
+- **Each species prefers a different threshold.** Hyena's best is 0.495 and leopard's is 0.580. Using separate thresholds would add about 0.007 for hyenas and 0.010 for leopards.
+- **The best threshold depends on the assumed share of new animals:**
+
+| Assumed new share (hyena / leopard) | Best threshold | MAP@5 at best | MAP@5 at v1's 0.525 |
+|---|---|---|---|
+| 25% / 45% | 0.495 | 0.813 | 0.811 |
+| 40% / 60% (current) | 0.525 | 0.855 | 0.855 |
+| 55% / 75% | 0.595 | 0.869 | 0.857 |
+
+  If the share is wrong, v1 loses at most about 0.012, so it is fairly robust.
+
+**Validation results** (threshold 0.525, report seeds 100–104)
+
+| Group | MAP@5 (mean ± std, 5 seeds) | Queries per seed |
+|---|---|---|
+| **Weighted to the test's species mix (headline)** | **0.841 ± 0.020** | 2,507 |
+| All validation queries (unweighted) | 0.836 ± 0.024 | 2,507 |
+| Hyena | 0.853 ± 0.012 | 772 |
+| Leopard | 0.832 ± 0.037 | 1,735 |
+| Known animals | 0.780 ± 0.029 | 1,157 |
+| New animals | 0.885 ± 0.042 | 1,350 |
+| Known, 1–2 photos of the animal in the gallery | **0.328 ± 0.036** | 76 |
+| Known, 3–10 photos in the gallery | 0.708 ± 0.030 | 311 |
+| Known, 11+ photos in the gallery | 0.854 ± 0.033 | 770 |
+| *Reference: probe (all `new_individual`), weighted* | *0.513* | 2,507 |
+
+"Photos in the gallery" means photos of the query's own animal that the model could match against. Single-photo animals can't be known queries (see §3).
+
+**In plain words**
+- v1 is far better than guessing "new" for everyone (0.84 vs 0.51).
+- It recognises animals well when it has many photos of them (0.85).
+- It does poorly when it has only one or two (0.33).
+
+**On the real test**, v1 puts `new_individual` first for 49.4% of photos (hyena 51.9%, leopard 47.5%). On validation the figures are 56.2% for hyenas and 52.1% for leopards. That's similar, which suggests the split isn't far off. The test may contain slightly fewer new animals than we assumed.
+
+**Public leaderboard:** not uploaded yet.
+
+**The three biggest kinds of mistakes** (all lost points over the 5 report seeds)
+
+| Kind of mistake | Share of lost points | Queries affected (5 seeds) |
+|---|---|---|
+| **A. Known animal judged "new":** its best match is below the threshold, so `new_individual` comes first and the right animal is at best 2nd | **51%** | 1,513 |
+| **B. New animal judged "known":** some other animal matches above the threshold, so `new_individual` is only 2nd (½ point) | **39%** | 1,643 |
+| **C. Known animal beaten by a different animal:** the right animal is 3rd–5th or missing | **10%** | 265 |
+
+Examples (validation query ids are train photos):
+
+| Kind | Photo | Species, view | Truth | Best similarity | Truth's gallery photos | Our guesses |
+|---|---|---|---|---|---|---|
+| A | tr_02388 | hyena, up | HYE0013 | 0.332 | 40 | new_individual HYE0236 HYE0126 HYE0207 HYE0275 |
+| A | tr_07134 | hyena, right | HYE0521 | 0.305 | 3 | new_individual HYE0550 HYE0372 **HYE0521** HYE0622 |
+| A | tr_01105 | leopard, left | LEO0477 | 0.360 | 2 | new_individual LEO0200 LEO0017 LEO0462 LEO0409 |
+| B | tr_00462 | leopard, left | new | 0.654 | 0 | LEO0343 **new_individual** LEO0409 LEO0131 LEO0380 |
+| B | tr_03009 | leopard, right | new | 0.568 | 0 | LEO0409 **new_individual** LEO0117 LEO0343 LEO0644 |
+| C | tr_01249 | leopard, back | LEO0409 | 0.762 | 268 | LEO0659 new_individual LEO0343 **LEO0409** LEO0501 |
+| C | tr_01204 | leopard, front | LEO0003 | 0.579 | 139 | LEO0639 new_individual **LEO0003** LEO0494 LEO0015 |
+
+**What else the mistakes show**
+- **Viewpoint matters a lot.** If the gallery has no photo of the true animal from the same viewpoint, known-animal MAP@5 drops from 0.825 to **0.315**. That affects 9.3% of known queries, e.g. tr_02388, an `up` view. Known queries with a missing viewpoint score 0.492.
+- **Wrong top guesses favour big animals.** When the top-ranked animal is wrong (for new animals the top-ranked animal is always wrong), it is one of the 21 animals with 51+ photos 47.0% of the time. Those animals are only 3.8% of all animals but 47.7% of gallery photos. Scoring an animal by its single best photo gives big animals many chances of an accidental close match. The B and C examples are full of LEO0409, LEO0343, LEO0659 and LEO0639.
+- **Few SIFT keypoints doesn't hurt v1.** Known queries with fewer than 50 keypoints score 0.847, against 0.774 for the rest. The global descriptor copes with them.
+
+**Suggestions for v2, based on these mistakes**
+1. **Place `new_individual` more cleverly** (targets A + B, 90% of lost points).
+   - Use a separate threshold per species. Tuning already shows 0.495 for hyena and 0.580 for leopard.
+   - Better, estimate a probability that the photo shows a new animal and put `new_individual` at whichever rank (1–5) gives the highest expected score. Inputs could be the best similarity, the gap between the 1st and 2nd animal, the top animal's photo count, species and viewpoint, combined with logistic regression trained on validation splits. This also delivers the D-007 note (flexible placement).
+2. **Stop rewarding photo count** (targets B and C).
+   - Score each animal by, for example, the average of its top-3 similarities instead of the single best.
+   - Or correct for how similar that animal tends to be to *everything*.
+3. **Match better across viewpoints and for few-photo animals** (targets A).
+   - Learn a projection of the descriptors that pulls photos of the same animal together, using LDA or metric learning with linear projections (both allowed).
+   - Later (v3), re-rank the top candidates with SIFT keypoint matching and RANSAC.
+
+### v2
+
+*Not started.*
+
+### v3
+
+*Not started.*
+
+---
+
+## 5. Decision log
+
+Rules for this log:
+- Never delete an entry. When a decision changes, set its status to `replaced by D-0XX` and add a new entry.
+- Status is `proposed`, `accepted`, or `replaced by D-0XX`.
+- Evidence points to a PDF page, a section of this document, or a script.
+
+**D-001 · 2026-11-22 · The course PDFs are the source of truth**
+- **Decision:** When anything disagrees, the PDFs in `classroom-docs/` win. `notes/overview.md` is a secondary summary.
+- **Why:** This is the team's instruction. The overview also leaves out some allowed methods and claims AI coding assistants are allowed, which our section doesn't state (Q-07).
+- **Alternatives:** Work from the overview. Rejected because it's second-hand.
+- **Status:** accepted
+
+**D-002 · 2026-11-22 · Read raw data as-is and match descriptors to photos by id**
+- **Decision:**
+  - Never edit `reid_student_data_main/`.
+  - Read CSVs as text, with only empty cells treated as missing.
+  - Look up each descriptor through `miewid_ids.csv`, not by row position.
+- **Why:**
+  - Ids must match exactly [PS p.9].
+  - `viewpoint` has empty cells (§2).
+  - A lookup by id keeps working even if the file order changes.
+- **Alternatives:** Rely on row position. Simpler, but it would break silently.
+- **Status:** proposed
+
+**D-003 · 2026-11-22 · Compare photos with cosine similarity on unit-length descriptors**
+- **Decision:** Scale each descriptor to length 1 and use the dot product.
+- **Why:** Raw lengths vary from 48 to 239 (§2). With cosine similarity, the nearest photo is the same animal 86% of the time.
+- **Alternatives:**
+  - Euclidean distance on raw values: distorted by the length differences.
+  - Standardising each number: left for a later experiment.
+- **Status:** proposed
+
+**D-004 · 2026-11-22 · Validation: hide whole animals plus whole near-duplicate groups, about 50% new**
+- **Decision:** The split described in §3, but with one flat 50% new-animal share.
+- **Why:** A random hold-out is too easy (§3 table).
+- **Alternatives:** Random photos, groups at 0.80 or 0.90, whole animals only (§3).
+- **Status:** accepted 2026-11-22, then **replaced by D-012** the same day
+
+**D-005 · 2026-11-22 · Our own MAP@5 scorer and a submission checker**
+- **Decision:** Implemented in `src/reid/metrics.py`. The checker looks at:
+  - ids,
+  - 1–5 labels with no repeats,
+  - labels being a known identity or `new_individual`,
+  - species matching.
+  It also warns about rows with fewer than 5 labels or no `new_individual`.
+- **Why:** The scoring formula and rejection rules are in [PS p.10]. A bad upload wastes a submission.
+- **Alternatives:** Rely on Kaggle feedback. Too slow, and it covers only 30% of test.
+- **Status:** proposed
+
+**D-006 · 2026-11-22 · Every prediction: same species only, always 5 labels, always including `new_individual`**
+- **Why:** "A test image always belongs to the species shown" [PS p.10], and wrong extra guesses cost nothing.
+- **Alternatives:** Give fewer labels when confident. That can never score higher.
+- **Status:** proposed (v1 follows it)
+
+**D-007 · 2026-11-22 · v1 = nearest-neighbour ranking plus one threshold for `new_individual`**
+- **Decision:** The model described in §4, v1.
+- **Why:**
+  - It's allowed [PS p.11].
+  - The nearest photo is the right animal 86% of the time (§2).
+  - New and known animals have clearly different best-match similarities (§2 figure).
+  - It's easy for everyone to explain [INSTR 2e].
+- **Alternatives:**
+  - Average descriptor per animal: blurs left and right flanks.
+  - A 550-class logistic regression or LDA classifier: weak with 1–2 photos per animal and has no "new" answer.
+  - SIFT matching: kept for later.
+- **Note (2026-11-22):** v1 places `new_individual` at rank 1 or 2 only. A later version should place it more flexibly (§4, v2 suggestion 1).
+- **Status:** accepted
+
+**D-008 · 2026-11-22 · Models don't use test photos together**
+- **Decision:** Models predict each test photo on its own. No clustering of test photos and no learning from test features.
+- **Why:** Our section neither allows nor forbids unlabelled use of test features (Q-04), so we keep models clean until the TA answers.
+- **Alternatives:** Group test photos so the same new animal gets a consistent answer. Deferred.
+- **Status:** proposed (v1 follows it)
+
+**D-009 · 2026-11-22 · Repository structure (first version)**
+- **Decision:** `src/`, `scripts/`, `notebooks/`, `reports/` (EDA outputs and `experiments.csv`), `submissions/`, and `notes/` holding several documents.
+- **Status:** accepted 2026-11-22, then **replaced by D-014** the same day (simplified for the one-document rule, D-013)
+
+**D-010 · 2026-11-22 · A git tag for every Kaggle submission**
+- **Decision:**
+  - Tag the commit that produced each upload as `sub-NN-vX-YYYY-MM-DD`: submission number, model version (v0 = probe) and upload date.
+  - Put the public score in the tag message.
+  - Save the CSV as `submissions/sub-NN-vX-YYYY-MM-DD.csv`.
+- **Why:** "For every submission on Kaggle, the corresponding notebook must be tagged with a uniquely identifiable submission / version number on the Git repository along with the submission date" [INSTR 1c].
+- **Alternatives:** Tag only model versions. Rejected: the rule says *every* submission.
+- **Status:** accepted
+
+**D-011 · 2026-11-22 · Only allowed libraries; install nothing without asking**
+- **Decision:** The baseline uses numpy, pandas, scipy and matplotlib, which are already installed. Other allowed libraries are installed only after the team agrees.
+- **Why:** The library list in [PS p.11] and the team's ground rules.
+- **Alternatives:** Install everything now. Not needed yet.
+- **Note (2026-11-22):** The earlier plan for a `requirements.txt` is dropped under D-014. Versions are listed in §1 instead.
+- **Status:** proposed
+
+**D-012 · 2026-11-22 · Validation: new-animal share set per species**
+- **Decision:** The split in §3, with new-animal shares of **40% for hyena and 60% for leopard**. We'll revise these after the probe submission (D-018).
+- **Why:**
+  - The rough estimates in §2 differ by species: about 40% for hyenas and 60% for leopards.
+  - With per-species shares, the split's best-match profile matches the test better than before: 90th percentile 0.784 vs 0.778, and 7.9% vs 7.4% above 0.8 (§3).
+- **Known limitation:** single-photo animals can't be "known" queries (§3).
+- **Alternatives:** A flat 50% share (D-004).
+- **Status:** accepted (team decision 2026-11-22)
+
+**D-013 · 2026-11-22 · One project document**
+- **Decision:**
+  - All findings, results and decisions go into `notes/PROJECT.md`, in the right section, written tidily rather than as a diary.
+  - No separate reports or experiment logs.
+  - Figures only when needed, kept in `figures/` and linked from here.
+  - The only other new files are code we run and submission CSVs.
+- **Why:** Team instruction.
+- **Alternatives:** Separate report and decision files (the earlier setup).
+- **Status:** accepted
+
+**D-014 · 2026-11-22 · Repository structure (simplified)**
+- **Decision:**
+  ```
+  classroom-docs/           course PDFs (don't edit)
+  reid_student_data_main/   competition data (don't edit); SIFT folders are git-ignored
+  src/reid/                 shared code: data.py, metrics.py, validation.py, models/v1_knn.py
+  scripts/                  code we run: 01 explore, 02 split check, 10 validate v1, 20 submissions
+  notebooks/                (later) the final, self-contained notebook (D-015)
+  submissions/              every CSV we upload, named like its tag (D-010)
+  figures/                  only figures this document needs
+  notes/PROJECT.md          this document
+  .gitignore
+  ```
+  `.DS_Store` is already tracked by git. Run `git rm --cached .DS_Store` once in the next commit so the `.gitignore` entry takes effect.
+- **Why:**
+  - Plain `.py` files give clean per-person diffs [INSTR 3].
+  - The one-document rule (D-013).
+- **Alternatives:**
+  - The D-009 layout: too many documents.
+  - Notebook-only development: merge conflicts and poor per-person history.
+- **Status:** accepted (team accepted D-009 and asked for this simplification)
+
+**D-015 · 2026-11-22 · The final notebook runs on its own**
+- **Decision:**
+  - The final notebook must not import from `src/`. All code it needs is inside the notebook, in case Kaggle has to run it.
+  - We keep developing in `src/` for now, and keep those modules small and self-contained so they're easy to copy in.
+- **Why:**
+  - Team decision.
+  - It's unclear whether Kaggle runs our code or only receives CSVs (Q-03).
+- **Alternatives:** Have the notebook import `src/`. That breaks if the notebook has to run on Kaggle.
+- **Status:** accepted
+
+**D-016 · 2026-11-22 · SIFT files: location, loading and git**
+- **Decision:**
+  - The two SIFT folders were moved from the repository root into `reid_student_data_main/`, which is where the team meant to put them.
+  - `src/reid/data.py::SiftStore` loads one photo's keypoints at a time, from either a real `.npz` file or an unzipped folder.
+  - Both are git-ignored, at about 600 MB.
+  - SIFT is not used in any model yet.
+- **Why:**
+  - The PDF's format and loading instructions [PS p.10].
+  - The files arrived unzipped (§2).
+  - The size is too big for GitHub.
+- **Alternatives:**
+  - Load all keypoints into memory at once: about 600 MB, not needed yet.
+  - Commit the files: too large.
+- **Status:** accepted (team instruction). The folder move is mine; please confirm.
+
+**D-017 · 2026-11-22 · Never read the training photos (`train_images_*/`)**
+- **Decision:** No code opens these folders, and they are git-ignored.
+- **Why:**
+  - "The provided features are the only representation of the images you may use."
+  - "Not allowed: Computing new features from images" [PS p.11].
+- **Alternatives:** None that the rules permit.
+- **Status:** proposed (already followed). See Q-10.
+
+**D-018 · 2026-11-22 · Submission #1 is a probe: `new_individual` for every photo**
+- **Decision:** Upload `sample_submission.csv` unchanged as submission #1. Its public score equals the share of new animals among the public 30% of test photos.
+- **Why:** That share sets the validation mix (D-012) and the v1 threshold (D-019).
+- **Alternatives:** Rely on our rough estimate (§2) without measuring.
+- **Status:** accepted (team decision). The file is ready but not uploaded (§4).
+
+**D-019 · 2026-11-22 · v1 threshold = 0.525, tuned on validation seeds 0–4**
+- **Decision:**
+  - Choose the threshold that maximises MAP@5 weighted to the test's species mix, averaged over validation seeds 0–4.
+  - Report on different seeds (100–104).
+  - Use one threshold for both species.
+- **Why:**
+  - It's the best on the tuning seeds (0.855; §4, v1).
+  - Separate report seeds keep the reported score honest.
+  - It stays within about 0.012 of the best for any plausible new-animal share.
+- **Alternatives:**
+  - Per-species thresholds: worth about +0.009. Saved for v2 so the improvement is shown and explained there.
+  - Tuning on the public leaderboard: it only sees 30% of test and invites overfitting.
+- **Status:** proposed
+
+---
+
+## 6. Open questions
+
+**Open**
+
+| # | Question | Why it matters | Who |
+|---|---|---|---|
+| Q-02 | The PDF asks for "three model versions in the final submission", but also says "only the final submission… will be considered". We assume the last Kaggle upload should be our best model and the notebook regenerates all three CSVs. Correct? | Which file we upload last | TA |
+| Q-03 | Is the Kaggle submission a CSV upload, or does a Kaggle notebook have to run? | How we package code (D-015) | TA |
+| Q-04 | May we use test features *without labels*? Examples: grouping test photos, or choosing the validation grouping threshold by comparing with test (§3). Our section neither allows nor forbids it. | Possibly a big gain; validation design | TA (asked) |
+| Q-06 | Is `aryankhare2110/ml-project-implementation` the group representative's repo, and has the TA been added as a collaborator? | Rule [INSTR 1a–b] | Team |
+| Q-07 | Our section only bans LLMs "to generate predictions or labels". It doesn't explicitly allow AI coding assistants. Is that confirmed? | We use one | TA (asked) |
+| Q-09 | What time and time zone is the 27 Nov deadline? | Planning the last upload | TA |
+| Q-10 | The Kaggle competition includes `train_images_hyena/` and `train_images_leopard/` (train photos only, no test photos), but the PDF says "You do not get the images" and that the provided features are "the only representation of the images you may use". Is any use allowed, for example *looking* at a few train photos during error analysis to explain mistakes? Until the TA says yes, nobody opens them (D-017). | Academic-misconduct risk vs. clearer error analysis for the report | TA |
+| Q-11 | 1,867 photos have 501–504 SIFT keypoints, but the PDF says "up to 500". Low priority. | Harmless for us; just a mismatch | — |
+| Q-12 | The probe gives one combined new-animal share. A second probe (`new_individual` for hyena rows, a dummy label that never scores for leopard rows) would give the hyena share, and the leopard share follows from the first probe. Worth one more submission? | Per-species validation mix (D-012) | Team |
+| Q-13 | The tagging rule says "the corresponding **notebook** must be tagged". For the probe and v1 we tag the commit holding the code and CSV, but there's no notebook yet. Is that enough, or does each submission need its own notebook? | Compliance with [INSTR 1c] | TA |
+
+**Resolved**
+- **Q-01 (SIFT files missing):** the team added them on 2026-11-22. They arrived as unzipped folders (§2, D-016).
+- **Q-05 (tag format):** D-010 accepted.
+- **Q-08 (spend a submission on the probe):** yes, D-018.
