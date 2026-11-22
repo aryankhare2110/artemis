@@ -22,6 +22,6 @@ The SIFT folders are not in git (too big). Put them in `reid_student_data_main/`
 |---|---|---|---|
 | v0 | probe: `new_individual` for every photo | — | 0.31113 |
 | v1 | nearest-neighbour ranking + one threshold | 0.81–0.83 | 0.768 |
-| v1.4 | v1 + learned position for `new_individual` | 0.82–0.84 | not uploaded |
+| v1.4 | v1 + learned position for `new_individual` | 0.82–0.84 | 0.78436 |
 
 Local scores assume about 31% new animals. Details and how they were measured: PROJECT.md §4.
