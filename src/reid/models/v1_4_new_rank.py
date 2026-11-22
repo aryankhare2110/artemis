@@ -53,17 +53,25 @@ def training_labels(names, truth) -> np.ndarray:
 
 
 def fit(features, labels):
+    """Standardise the features, then fit a multinomial logistic regression."""
     model = make_pipeline(
         StandardScaler(),
         LogisticRegression(C=1.0, max_iter=2000),
     )
-    return model.fit(features, labels)
+    # Apple's Accelerate matmul raises false "invalid value" warnings (see
+    # reid.data.cosine); the outputs are checked to be finite below.
+    with np.errstate(all="ignore"):
+        return model.fit(features, labels)
 
 
 def class_probabilities(model, features) -> np.ndarray:
+    """Probability of each outcome: 0 = new, 1-4 = v1's candidate rank, 5 = other."""
     probabilities = np.zeros((len(features), N_CLASSES), dtype=np.float64)
     classifier = model[-1]
-    probabilities[:, classifier.classes_.astype(int)] = model.predict_proba(features)
+    with np.errstate(all="ignore"):
+        probabilities[:, classifier.classes_.astype(int)] = model.predict_proba(features)
+    if not np.isfinite(probabilities).all():
+        raise FloatingPointError("v1.4 produced non-finite probabilities")
     return probabilities
 
 

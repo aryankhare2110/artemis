@@ -102,8 +102,8 @@ folds = [
 print(f"New share: hyena {NEW_SHARE['hyena']:.0%}, leopard {NEW_SHARE['leopard']:.0%}")
 print(f"Fixed v1 threshold: {v1_knn.THRESHOLD:.3f}")
 print("Scores are report-seed MAP@5 mean ± standard deviation.")
-print("Fold | fixed v1 weighted | shared threshold (weighted MAP@5) | "
-      "species thresholds H/L (weighted MAP@5)")
+print("| Fold | fixed v1 weighted | shared threshold (weighted MAP@5) | "
+      "species thresholds H/L (weighted MAP@5) |")
 print("|---|---:|---:|---:|")
 
 for name, tune_pool, report_pool in folds:

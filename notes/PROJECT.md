@@ -9,10 +9,10 @@ This is the team's single project document. Findings, results and decisions go i
 | `scripts/01_explore_data.py` | data exploration |
 | `scripts/02_validation_split_check.py` | evidence for the validation design |
 | `scripts/10_validate_v1.py` | v1 tuning, scores and mistakes |
-| `scripts/11_validate_v1_2.py` | v1 validation sensitivity to new-animal shares |
-| `scripts/12_validate_v1_3.py` | threshold check with disjoint query-identity halves |
-| `scripts/13_validate_v1_4.py` | learned `new_individual` placement, identity-disjoint validation |
-| `scripts/20_make_submission.py` | writes and checks probe, v1 and v1.4 CSVs |
+| `scripts/11_validate_v1_2.py` | v1.2: how v1's score and threshold depend on the new-animal share |
+| `scripts/12_validate_v1_3.py` | v1.3: threshold check with tuning and reporting on different animals |
+| `scripts/13_validate_v1_4.py` | v1.4: learned `new_individual` placement vs v1 |
+| `scripts/20_make_submission.py` | writes and checks the submission CSVs (probe, v1, v1.4) |
 
 Shared code lives in `src/reid/`.
 
@@ -47,7 +47,7 @@ Shared code lives in `src/reid/`.
   - trees and boosting, MLPs trained from scratch
   - "Classical keypoint matching on the provided SIFT descriptors… ratio test, RANSAC"
 - Allowed libraries: numpy, pandas, scipy, scikit-learn, statsmodels, imbalanced-learn, xgboost, lightgbm, catboost, networkx, opencv-python (keypoint matching only), faiss-cpu, matplotlib, seaborn. "Ask the TA team before using anything else."
-- Installed and used so far: Python 3.13.7, numpy 2.1.1, pandas 2.3.3, scipy 1.17.1, matplotlib 3.10.7. scikit-learn 1.9.1 is installed but not used yet.
+- Installed and used so far: Python 3.13.7, numpy 2.1.1, pandas 2.3.3, scipy 1.17.1, matplotlib 3.10.7, scikit-learn 1.9.1 (from v1.4, for logistic regression).
 
 **Course admin** [INSTR]
 - Kaggle deadline: **27 Nov 2026**. "Only the final submission made before the deadline will be considered."
@@ -146,8 +146,9 @@ The largest animal is LEO0639 with 391 photos.
 **How the split works (D-012)**, in `src/reid/validation.py`:
 1. **Hide whole animals as "new".** For each species, hide 20% of the animals completely. Their photos become queries whose answer is `new_individual`.
 2. **Hide groups of near-duplicates as "known" queries.** For each remaining animal, link its near-identical photos (cosine similarity above 0.85) into groups, and hide 30% of the groups. Hiding whole groups stops a photo being matched to its own burst-twin. Every animal keeps at least one group in the gallery.
-3. **Set the new-animal share per species.** For each species, keep a random subset of queries so that new animals make up **40% of hyena queries and 60% of leopard queries**. Unused photos go nowhere, so nothing leaks. **The probe measured about 31% overall**, so D-020 proposes switching to 31% for both species.
+3. **Set the new-animal share per species.** For each species, keep a random subset of queries so that new animals make up **40% of hyena queries and 60% of leopard queries**. Unused photos go nowhere, so nothing leaks. **The probe measured about 31% overall**, so D-020 proposes switching to 31% for both species. v1's numbers use 40% / 60%; v1.2–v1.4 already use 31% / 31%.
 4. **Separate seeds for tuning and reporting.** Thresholds and other settings are tuned on seeds 0–4. Scores are reported on seeds 100–104 as mean ± standard deviation.
+   - **Stricter version, from v1.3 (D-021):** split the animals of each species into two fixed halves, A and B. Tune on queries from A and report on queries from B, then swap. The other half stays in the gallery as extra animals to confuse with. This way the reported score never comes from an animal the settings were tuned on.
 5. **Breakdowns.** Every report is broken down by species, by known vs new, and by how many gallery photos the true animal has. We also give a **weighted score** that re-weights the species to the test's mix (56.4% leopard, 43.6% hyena). That is our headline number.
 
 A typical split has about 2,500 queries: about 770 hyena and 1,735 leopard, of which about 1,160 are known and 1,350 new.
@@ -164,35 +165,10 @@ A typical split has about 2,500 queries: about 770 hyena and 1,735 leopard, of w
 
 **Known limitations**
 - **Single-photo animals can't be "known" queries.** Hiding their only photo leaves nothing to match, so they only ever appear as new animals. The 102 single-photo animals (99 of them leopards) are therefore never tested as known.
-- **The new-animal share by species is unknown.** The probe says about 31% overall on the public slice, not the separate hyena and leopard rates. The v1.2 sensitivity check below shows that plausible species splits with about 31% new overall produce different local scores.
+- **The new-animal share by species is unknown.** The probe says about 31% overall on the public slice, not the separate hyena and leopard rates. Different plausible splits around 31% move v1's local score between 0.818 and 0.831 (§4, v1.2).
 - **Validation may still be easier than the test for known animals.** Even at the threshold that fits 31% new animals, v1 puts `new_individual` first for about 43% of test photos. Some known test animals must therefore look less familiar than our validation's known queries do.
 - **Big leopards dominate the known queries.** Two-thirds of known queries (about 770 of 1,160) are animals with 11 or more gallery photos. If the test's known animals are mostly small ones, validation will be optimistic.
 - **The grouping threshold of 0.85 was chosen by comparing with *unlabelled* test features.** Q-04 asks whether that's acceptable.
-
-### v1.2: validation sensitivity to the new-animal share
-
-The probe's 0.31113 score estimates the overall new-animal share on the public slice; it does not identify the species-specific shares. `scripts/11_validate_v1_2.py` keeps the v1 ranking model fixed and compares the original 0.525 threshold, a shared threshold tuned on seeds 0–4, and separate hyena/leopard thresholds tuned on those same seeds for five plausible share scenarios. All results are reported on separate seeds 100–104, weighted to the test species mix. The scenarios are sensitivity checks, not estimates of the true per-species rates.
-
-| New share (hyena / leopard) | Overall new | Fixed v1 weighted MAP@5 | Fixed hyena | Fixed leopard | Shared threshold (weighted MAP@5) | Species thresholds H/L (weighted MAP@5) |
-|---|---:|---:|---:|---:|---:|---:|
-| 28% / 28% | 28.0% | 0.810 ± 0.012 | 0.830 ± 0.013 | 0.794 ± 0.021 | 0.485 (0.815 ± 0.012) | 0.485 / 0.505 (0.816 ± 0.013) |
-| 20% / 40% | 31.3% | 0.818 ± 0.007 | 0.815 ± 0.013 | 0.820 ± 0.010 | 0.495 (0.822 ± 0.007) | 0.475 / 0.540 (0.828 ± 0.007) |
-| 31% / 31% | 31.0% | 0.831 ± 0.012 | 0.837 ± 0.013 | 0.826 ± 0.015 | 0.495 (0.836 ± 0.013) | 0.485 / 0.520 (0.836 ± 0.014) |
-| 40% / 24% | 31.0% | 0.826 ± 0.019 | 0.853 ± 0.012 | 0.805 ± 0.032 | 0.495 (0.829 ± 0.017) | 0.495 / 0.500 (0.829 ± 0.017) |
-| 35% / 35% | 35.0% | 0.840 ± 0.018 | 0.843 ± 0.013 | 0.838 ± 0.026 | 0.495 (0.840 ± 0.017) | 0.485 / 0.520 (0.844 ± 0.017) |
-
-All scores are mean ± standard deviation over the five report seeds. With about 31% new overall, the fixed-threshold weighted score ranges from 0.818 to 0.831 depending on the species split. Separate thresholds do not improve consistently over the shared threshold: their weighted gains are +0.001, +0.006, +0.000, +0.000, and +0.004 across the scenarios. In the equal 31% scenario, separate thresholds make no measurable improvement. The current v1 threshold and submission are unchanged; these results do not establish which species split is correct.
-
-### v1.3: query-identity-disjoint threshold check
-
-To check whether tuning and reporting on different seeds was too optimistic, `scripts/12_validate_v1_3.py` divides identities within each species into two deterministic halves. In each fold, threshold tuning uses query identities from one half and reporting uses query identities from the other half; the opposite half remains in the gallery, while the existing split rules still exclude held-out query rows. The direction is then reversed. Both folds use a 31% / 31% new-animal scenario, tuning seeds 0–4, and report seeds 100–104.
-
-| Fold | Fixed v1 weighted MAP@5 | Shared threshold (weighted MAP@5) | Species thresholds H/L (weighted MAP@5) |
-|---|---:|---:|---:|
-| A tune / B report | 0.809 ± 0.027 | 0.505 (0.810 ± 0.025) | 0.490 / 0.555 (0.810 ± 0.028) |
-| B tune / A report | 0.830 ± 0.021 | 0.520 (0.831 ± 0.021) | 0.475 / 0.520 (0.834 ± 0.021) |
-
-Separate thresholds gain 0.000 in one direction and 0.003 in the other versus the shared tuned threshold. The two folds also select different thresholds, so this check does not show a reliable per-species-threshold improvement. Keep v1 unchanged; a more robust estimate would need more identity partitions.
 
 ---
 
@@ -200,27 +176,24 @@ Separate thresholds gain 0.000 in one direction and 0.003 in the other versus th
 
 ### Submissions
 
+Validation scores depend on the split, so each one names its setup. "40/60" is the original split (D-012). "31/31" is the post-probe split (D-020). "A→B / B→A" are the two folds that tune and report on different animals (D-021).
+
 | # | File | Model | Validation MAP@5 (weighted) | Public leaderboard | Tag |
 |---|---|---|---|---|---|
-| 1 | `submissions/sub-01-v0-2026-11-22.csv` | probe: `new_individual` for every photo (copy of `sample_submission.csv`) | 0.513 (equals the assumed new share) | **0.31113** | tag pending |
-| 2 | `submissions/sub-02-v1-2026-11-22.csv` | v1 baseline | 0.841 ± 0.020 (40% / 60% new-animal split) | **0.768** | not tagged |
-| 3 | `submissions/sub-03-v1.4-2026-11-22.csv` | learned `new_individual` placement | 0.816 ± 0.012 (A→B); 0.840 ± 0.020 (B→A) | not uploaded | not tagged |
+| 1 | `submissions/sub-01-v0-2026-11-22.csv` | probe: `new_individual` for every photo (copy of `sample_submission.csv`) | 0.513 (40/60); equals the assumed new share | **0.31113** | to do |
+| 2 | `submissions/sub-02-v1-2026-11-22.csv` | v1 baseline | 0.841 ± 0.020 (40/60); 0.831 ± 0.012 (31/31); 0.809 / 0.830 (A→B / B→A) | **0.768** | to do |
+| 3 | `submissions/sub-03-v1.4-2026-11-22.csv` | v1.4: learned `new_individual` placement | 0.816 / 0.840 (A→B / B→A) | not uploaded | — |
 
 All three CSVs pass the checker (`python3 scripts/20_make_submission.py check <file>`). The probe gets one warning, "fewer than 5 labels", which is expected for a probe.
 
-**How to submit and tag #1** (do this yourselves; nothing has been uploaded, committed or tagged):
+**How to tag a submission** (D-010). After uploading, tag the commit that holds the code and the CSV, put the public score in the message, and push the tag:
 
 ```bash
-# 1. Commit the code and the CSV (each person commits their own work)
-git add .gitignore notes/PROJECT.md src scripts figures submissions/sub-01-v0-2026-11-22.csv
-git commit -m "Submission #1: probe (new_individual for every test image)"
-# 2. Upload submissions/sub-01-v0-2026-11-22.csv on Kaggle and note the public score
-# 3. Tag the commit with the public score, then push the tag
-git tag -a sub-01-v0-2026-11-22 -m "Kaggle submission #1, 2026-11-22: probe, new_individual for every test image (copy of sample_submission.csv). Public MAP@5: <score>"
-git push origin sub-01-v0-2026-11-22
+git tag -a sub-NN-vX-YYYY-MM-DD -m "Kaggle submission #NN, YYYY-MM-DD: <model>. Public MAP@5: <score>"
+git push origin sub-NN-vX-YYYY-MM-DD
 ```
 
-If you upload on a different day, put that date in both the file name and the tag. Submission #2 follows the same pattern with `sub-02-v1-<date>`.
+If you upload on a different day from the one in the file name, rename the file so both use the upload date. **Still to do:** tag #1 (`sub-01-v0-2026-11-22`) and #2 (`sub-02-v1-2026-11-22`).
 
 **What the probe tells us.** With `new_individual` first everywhere, a photo scores 1 if its animal is new and 0 otherwise. So the public score *is* the share of new animals among the public 30% of test photos (about 840 photos, ±0.035 at 95% confidence). It's one combined number for both species (see Q-12). **Result: 0.31113, so about 31% of test photos are new animals** (§2).
 
@@ -251,9 +224,9 @@ The threshold is the only setting learned from data (D-019).
 | 55% / 75% | 0.595 | 0.869 | 0.857 |
 
   If the share is wrong, v1 loses at most about 0.012, so it is fairly robust.
-- **After the probe:** v1.2 tests plausible species splits around the measured 31% overall share. At the fixed v1 threshold, weighted report MAP@5 ranges from **0.818 to 0.831** across those splits. Retuning gives **0.822 to 0.836**. The baseline threshold remains unchanged because the probe does not reveal the species-specific shares.
+- **After the probe:** the threshold stays at 0.525. Retuning for a 31% share gains at most about 0.005 (v1.2 below).
 
-**Validation results** (threshold 0.525, report seeds 100–104)
+**Validation results** (threshold 0.525, 40/60 split, report seeds 100–104)
 
 | Group | MAP@5 (mean ± std, 5 seeds) | Queries per seed |
 |---|---|---|
@@ -275,20 +248,9 @@ The threshold is the only setting learned from data (D-019).
 - It recognises animals well when it has many photos of them (0.85).
 - It does poorly when it has only one or two (0.33).
 
-**On the real test**, v1 puts `new_individual` first for 49.4% of photos (hyena 51.9%, leopard 47.5%). On validation the figures are 56.2% for hyenas and 52.1% for leopards. That's similar, which suggests the split isn't far off. The test may contain slightly fewer new animals than we assumed.
+**On the real test**, v1 puts `new_individual` first for 49.4% of photos (hyena 51.9%, leopard 47.5%). On validation (40/60) the figures are 56.2% for hyenas and 52.1% for leopards.
 
-**Public leaderboard (2026-11-22):** v1 scored **0.768**. This is about **0.457** higher than the v0 probe's 0.31113, showing a substantial improvement over predicting `new_individual` for every photo. The public leaderboard uses only a random 30% of test photos [PS p.10–11], so this is not the final-test score. It is also below the roughly 0.82 local estimate for a 31% new-animal share (§3); treat that gap as a reason to check validation realism, not to tune repeatedly against the public leaderboard.
-
-### v1.4: learned `new_individual` placement
-
-Instead of choosing rank 1 or 2 from a single similarity threshold, v1.4 uses multinomial logistic regression to estimate whether the answer is `new_individual`, one of v1's top four identity candidates, or another identity. Inputs are the top identity similarities and their gaps, gallery photo counts for those candidates, species and viewpoint. It inserts `new_individual` at the rank with the highest estimated MAP@5. Training examples are simulated from one identity half and evaluated on the other; the fold is reversed, with a 31% / 31% new-animal share.
-
-| Fold | v1 weighted MAP@5 | v1.4 weighted MAP@5 | Paired change |
-|---|---:|---:|---:|
-| A tune / B report | 0.809 ± 0.027 | 0.816 ± 0.012 | +0.007 ± 0.017 |
-| B tune / A report | 0.830 ± 0.021 | 0.840 ± 0.020 | +0.010 ± 0.003 |
-
-`submissions/sub-03-v1.4-2026-11-22.csv` was generated and passes the checker, but has **not** been uploaded. On test, it places `new_individual` first for 50.7%, second for 47.9%, third for 0.5%, and fourth for 0.9% of rows. These local gains justify a leaderboard trial, but the public score is still unknown.
+**Public leaderboard (2026-11-22): 0.768**, against 0.31113 for the probe. That's below the local estimate of about 0.82–0.83 for a 31% new share (v1.2). The public score covers only 30% of test [PS p.10–11], but the gap suggests that known test animals are harder to recognise than our validation's known queries (§3, limitations). Treat it as a reason to make validation more realistic, not to tune against the leaderboard.
 
 **The three biggest kinds of mistakes** (all lost points over the 5 report seeds)
 
@@ -315,8 +277,8 @@ Examples (validation query ids are train photos):
 - **Wrong top guesses favour big animals.** When the top-ranked animal is wrong (for new animals the top-ranked animal is always wrong), it is one of the 21 animals with 51+ photos 47.0% of the time. Those animals are only 3.8% of all animals but 47.7% of gallery photos. Scoring an animal by its single best photo gives big animals many chances of an accidental close match. The B and C examples are full of LEO0409, LEO0343, LEO0659 and LEO0639.
 - **Few SIFT keypoints doesn't hurt v1.** Known queries with fewer than 50 keypoints score 0.847, against 0.774 for the rest. The global descriptor copes with them.
 
-**Suggestions for v2, based on these mistakes**
-1. **Place `new_individual` more cleverly** (targets A + B, 90% of lost points).
+**Suggestions for v2, based on these mistakes** (status in brackets)
+1. **Place `new_individual` more cleverly** (targets A + B, 90% of lost points). [Per-species thresholds tested in v1.2/v1.3: no reliable gain. The probability idea was built as v1.4.]
    - Use a separate threshold per species. Tuning already shows 0.495 for hyena and 0.580 for leopard.
    - Better, estimate a probability that the photo shows a new animal and put `new_individual` at whichever rank (1–5) gives the highest expected score. Inputs could be the best similarity, the gap between the 1st and 2nd animal, the top animal's photo count, species and viewpoint, combined with logistic regression trained on validation splits. This also delivers the D-007 note (flexible placement).
 2. **Stop rewarding photo count** (targets B and C).
@@ -325,6 +287,61 @@ Examples (validation query ids are train photos):
 3. **Match better across viewpoints and for few-photo animals** (targets A).
    - Learn a projection of the descriptors that pulls photos of the same animal together, using LDA or metric learning with linear projections (both allowed).
    - Later (v3), re-rank the top candidates with SIFT keypoint matching and RANSAC.
+
+### v1.2 and v1.3: checks on v1's threshold (v1 unchanged)
+
+These two checks keep v1's ranking and only ask whether a different threshold, or one per species, would do better now that we know about 31% of test photos are new.
+
+**v1.2: does the per-species share matter?** (`scripts/11_validate_v1_2.py`) The probe gives one overall share, not one per species. So v1.2 tries five plausible splits. For each, it tunes one shared threshold and a separate threshold per species on seeds 0–4, then reports on seeds 100–104 (weighted MAP@5). The splits are what-ifs, not estimates.
+
+| New share (hyena / leopard) | Overall new | v1 as is (0.525) | Hyena | Leopard | Tuned shared threshold | Tuned per-species thresholds H / L |
+|---|---:|---:|---:|---:|---:|---:|
+| 28% / 28% | 28.0% | 0.810 ± 0.012 | 0.830 ± 0.013 | 0.794 ± 0.021 | 0.485 → 0.815 ± 0.012 | 0.485 / 0.505 → 0.816 ± 0.013 |
+| 20% / 40% | 31.3% | 0.818 ± 0.007 | 0.815 ± 0.013 | 0.820 ± 0.010 | 0.495 → 0.822 ± 0.007 | 0.475 / 0.540 → 0.828 ± 0.007 |
+| **31% / 31%** | 31.0% | **0.831 ± 0.012** | 0.837 ± 0.013 | 0.826 ± 0.015 | 0.495 → 0.836 ± 0.013 | 0.485 / 0.520 → 0.836 ± 0.014 |
+| 40% / 24% | 31.0% | 0.826 ± 0.019 | 0.853 ± 0.012 | 0.805 ± 0.032 | 0.495 → 0.829 ± 0.017 | 0.495 / 0.500 → 0.829 ± 0.017 |
+| 35% / 35% | 35.0% | 0.840 ± 0.018 | 0.843 ± 0.013 | 0.838 ± 0.026 | 0.495 → 0.840 ± 0.017 | 0.485 / 0.520 → 0.844 ± 0.017 |
+
+**v1.3: tune and report on different animals** (`scripts/12_validate_v1_3.py`, D-021), with the 31/31 split.
+
+| Fold | v1 as is (0.525) | Tuned shared threshold | Tuned per-species thresholds H / L |
+|---|---:|---:|---:|
+| A tune / B report | 0.809 ± 0.027 | 0.505 → 0.810 ± 0.025 | 0.490 / 0.555 → 0.810 ± 0.028 |
+| B tune / A report | 0.830 ± 0.021 | 0.520 → 0.831 ± 0.021 | 0.475 / 0.520 → 0.834 ± 0.021 |
+
+**What they show**
+- With about 31% new animals, v1's local score is **0.81–0.83**, depending on the species split and on which animals are tested. That's lower than the 0.841 measured on the 40/60 split.
+- Retuning one threshold gains at most 0.005. Per-species thresholds gain 0.000–0.006 more, and the two folds pick different values, so the gain isn't reliable. **v1 stays as it is** (D-019).
+
+### v1.4: learned `new_individual` placement
+
+**How it works** (`src/reid/models/v1_4_new_rank.py`, D-022). v1's animal ranking is unchanged; only the position of `new_individual` changes.
+1. For each query, v1 gives the top 5 animals and their similarities.
+2. A **logistic regression** estimates the chance of each outcome: the answer is `new_individual`, or it's v1's 1st, 2nd, 3rd or 4th animal, or it's someone else. Its inputs are:
+   - the top 5 similarities and the gaps between them,
+   - how many gallery photos each of the top 4 animals has,
+   - species and viewpoint.
+3. It puts `new_individual` at the rank (1–5) with the highest **expected MAP@5** under those chances, and fills the rest with v1's top 4.
+
+It is trained on validation queries from the 31/31 split (seeds 0–4). For the submission it uses all of train. For the scores below, it learns from one half of the animals and is scored on the other (D-021).
+
+| Fold | v1 | v1.4 | Change (paired, per seed) |
+|---|---:|---:|---:|
+| A tune / B report | 0.809 ± 0.027 | 0.816 ± 0.012 | +0.007 ± 0.017 |
+| B tune / A report | 0.830 ± 0.021 | 0.840 ± 0.020 | +0.010 ± 0.003 |
+
+**On the real test**
+- `new_individual` is placed 1st for 50.7% of photos, 2nd for 47.9%, 3rd for 0.5% and 4th for 0.9%.
+- Compared with v1, **10.5% of rows change**:
+  - 5.2% move from known-first to new-first,
+  - 3.9% move the other way,
+  - the rest only reorder lower ranks.
+- New-first goes down for hyenas (51.9% → 48.0%) and up for leopards (47.5% → 52.7%).
+- Regenerating the file on another computer can flip `new_individual` between 1st and 2nd for a couple of near-tie rows (2 of 2,791 on one laptop). This comes from tiny floating-point differences. Upload the committed file.
+
+**What it shows**
+- v1.4 gains about **+0.01**. One fold is consistent (± 0.003); the other is within noise (± 0.017). The file is ready but not uploaded. A public change smaller than about ±0.01 won't tell us much.
+- Mistakes A + B (deciding new vs known) were 90% of v1's lost points, yet placing `new_individual` smartly recovers only about 0.01. **The similarity scores themselves don't separate new animals from known ones well.** So the next real gain has to come from better scores (suggestions 2 and 3 above), not from more work on placement.
 
 ### v2
 
@@ -402,7 +419,7 @@ Rules for this log:
   - Average descriptor per animal: blurs left and right flanks.
   - A 550-class logistic regression or LDA classifier: weak with 1–2 photos per animal and has no "new" answer.
   - SIFT matching: kept for later.
-- **Note (2026-11-22):** v1 places `new_individual` at rank 1 or 2 only. A later version should place it more flexibly (§4, v2 suggestion 1).
+- **Note (2026-11-22):** v1 places `new_individual` at rank 1 or 2 only. A later version should place it more flexibly (§4, v2 suggestion 1). This is done in v1.4 (D-022).
 - **Status:** accepted
 
 **D-008 · 2026-11-22 · Models don't use test photos together**
@@ -429,6 +446,7 @@ Rules for this log:
 - **Why:** The library list in [PS p.11] and the team's ground rules.
 - **Alternatives:** Install everything now. Not needed yet.
 - **Note (2026-11-22):** The earlier plan for a `requirements.txt` is dropped under D-014. Versions are listed in §1 instead.
+- **Note (2026-11-22):** From v1.4, scikit-learn is also used. It was already installed and is on the allowed list.
 - **Status:** proposed
 
 **D-012 · 2026-11-22 · Validation: new-animal share set per species**
@@ -464,6 +482,11 @@ Rules for this log:
   .gitignore
   ```
   `.DS_Store` is already tracked by git. Run `git rm --cached .DS_Store` once in the next commit so the `.gitignore` entry takes effect.
+- **Note (2026-11-22):**
+  - The `.DS_Store` step is done.
+  - `scripts/` now also holds 11–13, the v1.2–v1.4 checks.
+  - `src/reid/models/` now also holds `v1_4_new_rank.py`.
+  - Numbering: 0x = data, 1x = validation of a model, 20 = submissions.
 - **Why:**
   - Plain `.py` files give clean per-person diffs [INSTR 3].
   - The one-document rule (D-013).
@@ -524,6 +547,7 @@ Rules for this log:
 - **Alternatives:**
   - Per-species thresholds: worth about +0.009. Saved for v2 so the improvement is shown and explained there.
   - Tuning on the public leaderboard: it only sees 30% of test and invites overfitting.
+- **Note (2026-11-22):** v1.2 and v1.3 rechecked this under the 31/31 split (§4). Retuning gains at most 0.005, and per-species thresholds add no reliable gain. The threshold stays at 0.525, and per-species thresholds are dropped.
 - **Status:** proposed
 
 **D-020 · 2026-11-22 · Validation: 31% new animals for both species**
@@ -533,7 +557,33 @@ Rules for this log:
   - Keep 40% / 60%: now known to be too high.
   - Scale the old per-species gap down, e.g. 22% / 38%: that gap came from the estimate that just proved wrong, so it isn't trustworthy.
   - A second probe for the per-species shares (Q-12): costs a submission.
+- **Note (2026-11-22):** v1.2–v1.4 and the v1.4 submission already use 31% / 31%, so in practice the team is following this. Please accept it formally or say otherwise.
 - **Status:** proposed. If accepted, D-012 becomes "replaced by D-020".
+
+**D-021 · 2026-11-22 · Validation: tune and report on different animals**
+- **Decision:**
+  - Split the animals of each species into two fixed halves, A and B (seed 2026).
+  - Tune on queries from one half and report on queries from the other, then swap. The other half stays in the gallery.
+  - Report both folds separately.
+  - Used from v1.3 onwards (§3, step 4).
+- **Why:**
+  - With only separate seeds, the same animals can appear in both tuning and reporting.
+  - A model that learns from query features, like v1.4, could learn things about specific animals. Different animals make the reported score honest.
+- **Alternatives:**
+  - Separate seeds only (D-019): weaker separation.
+  - More than two halves: more stable numbers, but slower. Worth doing if fold differences matter.
+- **Status:** proposed (introduced by the team in v1.3; team to accept)
+
+**D-022 · 2026-11-22 · v1.4 = v1 ranking plus a learned position for `new_individual`**
+- **Decision:** The model described in §4, v1.4: logistic regression from scikit-learn, with `new_individual` placed at the rank with the highest expected MAP@5.
+- **Why:**
+  - It delivers the flexible placement noted in D-007.
+  - It gains about +0.01 on both D-021 folds.
+  - It's allowed: logistic models, scikit-learn [PS p.11].
+- **Alternatives:**
+  - Per-species thresholds: no reliable gain (v1.2, v1.3).
+  - Keep v1's rank 1-or-2 rule: simpler, about 0.01 lower.
+- **Status:** proposed (built by the team; team to accept). Not uploaded yet. Whether it counts as one of the three versions is Q-14.
 
 ---
 
@@ -553,6 +603,7 @@ Rules for this log:
 | Q-11 | 1,867 photos have 501–504 SIFT keypoints, but the PDF says "up to 500". Low priority. | Harmless for us; just a mismatch | — |
 | Q-12 | The first probe gave 31% overall (D-018). A second probe (`new_individual` for hyena rows, a dummy label that never scores for leopard rows) would give the hyena share, and the leopard share then follows. Worth one more submission? It matters most if v2 uses a separate threshold per species. | Per-species validation mix (D-020) | Team |
 | Q-13 | The tagging rule says "the corresponding **notebook** must be tagged". For the probe and v1 we tag the commit holding the code and CSV, but there's no notebook yet. Is that enough, or does each submission need its own notebook? | Compliance with [INSTR 1c] | TA |
+| Q-14 | The course asks for three model versions, each better than the last. Do v1.2–v1.4 count as versions? Or is v1.4 a refinement of v1, keeping "v2" for a real change to the similarity scores (§4, suggestions 2–3)? | What goes in the final notebook and how we present the gains | Team |
 
 **Resolved**
 - **Q-01 (SIFT files missing):** the team added them on 2026-11-22. They arrived as unzipped folders (§2, D-016).

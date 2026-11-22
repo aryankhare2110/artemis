@@ -1,19 +1,27 @@
 # no-larp-zone
 
-## ml-project-implementation
-pehle bana lo phir naam badal dunga
+Wildlife Re-Identification (Kaggle, ML course project). The repo name is temporary and will change later.
 
+Everything we found, decided and measured is in **[notes/PROJECT.md](notes/PROJECT.md)**.
 
-## kaggle team name: Shaurya1518
-join krlo phir change ho jayega
+## How to run
 
+From the repository root (needs numpy, pandas, scipy, scikit-learn, matplotlib):
 
+```bash
+python3 scripts/20_make_submission.py v1      # writes the v1 CSV into submissions/
+python3 scripts/20_make_submission.py v1.4    # writes the v1.4 CSV into submissions/
+python3 scripts/20_make_submission.py check submissions/<file>.csv   # checks a CSV before upload
+```
 
-# to run:
-'''python3 scripts/20_make_submission.py v1   '''  ***gives csv in /submissions/ folder***
+The SIFT folders are not in git (too big). Put them in `reid_student_data_main/` after downloading the data.
 
+## Results
 
-## results:
-**version| local | kaggle**
-v0: 
-v1: 
+| Version | What it is | Local MAP@5 | Kaggle public |
+|---|---|---|---|
+| v0 | probe: `new_individual` for every photo | — | 0.31113 |
+| v1 | nearest-neighbour ranking + one threshold | 0.81–0.83 | 0.768 |
+| v1.4 | v1 + learned position for `new_individual` | 0.82–0.84 | not uploaded |
+
+Local scores assume about 31% new animals. Details and how they were measured: PROJECT.md §4.

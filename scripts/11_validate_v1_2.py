@@ -87,9 +87,9 @@ def mean_std(values):
 print(f"Test species mix: hyena {TEST_MIX['hyena']:.1%}, leopard {TEST_MIX['leopard']:.1%}")
 print(f"Fixed v1 threshold: {v1_knn.THRESHOLD:.3f}")
 print("Scores are report-seed MAP@5 mean ± standard deviation.")
-print("Scenario | overall new | fixed weighted | fixed hyena | fixed leopard | "
-      "shared threshold | shared weighted | species thresholds H/L | species weighted")
-print("|---|---:|---:|---:|---:|---:|---:|---:|---:|")
+print("| Scenario | overall new | fixed weighted | fixed hyena | fixed leopard | "
+      "shared threshold (weighted) | species thresholds H/L | species weighted |")
+print("|---|---:|---:|---:|---:|---:|---:|---:|")
 
 for name, new_share in SCENARIOS.items():
     overall_new = sum(TEST_MIX[sp] * new_share[sp] for sp in TEST_MIX)

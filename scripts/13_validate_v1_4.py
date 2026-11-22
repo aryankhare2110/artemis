@@ -84,7 +84,8 @@ folds = [
 ]
 print(f"New share: hyena {NEW_SHARE['hyena']:.0%}, leopard {NEW_SHARE['leopard']:.0%}")
 print("Scores are report-seed MAP@5 mean ± standard deviation.")
-print("Fold | training queries | v1 weighted | v1.4 weighted | paired change | v1.4 H/L | new at ranks 1-5")
+print("| Fold | training queries | v1 weighted | v1.4 weighted | paired change | v1.4 H/L | "
+      "new at ranks 1-5 |")
 print("|---|---:|---:|---:|---:|---:|---|")
 
 for name, tune_pool, report_pool in folds:
