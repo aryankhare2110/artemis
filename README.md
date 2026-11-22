@@ -1,6 +1,13 @@
-# ml-project-implementation
+# no-larp-zone
+
+## ml-project-implementation
 pehle bana lo phir naam badal dunga
 
 
-#kaggle team name: Shaurya1518
+## kaggle team name: Shaurya1518
 join krlo phir change ho jayega
+
+
+
+# to run:
+'''python3 scripts/20_make_submission.py v1   '''  ***gives csv in /submissions/ folder***
