@@ -1,0 +1,14 @@
+# macOS
+.DS_Store
+
+# Python / Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# SIFT keypoints (~600 MB): too big for GitHub; each teammate downloads them (D-016).
+# Matches both the .npz files and auto-unzipped folders of the same name.
+reid_student_data_main/sift_features_*.npz
+
+# Training photos: the rules don't allow using them, and they're ~380 MB (D-017).
+train_images_*/
