@@ -31,6 +31,9 @@ This is the team's single project document. Findings, results and decisions go i
 | `scripts/31_try_more.py` | dropped: whitening, capped LDA, reciprocal QE, same-side, k-reciprocal |
 | `scripts/32_validate_v1_7.py` | v1.7 against v1.6 on the D-021 folds, plus placement and SIFT variants |
 | `scripts/33_validate_v1_8.py` | v1.8 against v1.7 on the D-021 folds, on both rulers (0.85 and 0.72) |
+| `scripts/34_validate_v1_9.py` | full v1.8-placement validation for the peer reranker; started but stopped before scoring |
+| `scripts/35_validate_v1_9_rank.py` | leakage-free known-identity ranking check on the 0.72 ruler, seed 100, both D-021 folds |
+| `scripts/36_make_submission_v1_9.py` | reranks v1.8's known identities using same-species test-query neighbors |
 | `scripts/40_test_like_ruler.py` | test-like validation (bursts at 0.72 / 0.75): profiles, and v1.6 / v1.7 re-scored (D-030) |
 | `scripts/50_failure_breakdown.py` | which known queries fall outside the top 4, and why |
 | `scripts/51_try_keypoint_filter.py` | learned keypoint filter: exhaustive SIFT matching with and without it |
@@ -986,6 +989,13 @@ Rules for this log:
 - **Result (2026-11-24):** submission #7, public score 0.83486 (v1.7: 0.82790). It meets the rule below, so v1.8 is the model to upload last unless something better appears.
 - **Rule for the final upload (27 Nov):** upload v1.8 last if its public score is not clearly below v1.7's (no lower than about 0.822); otherwise keep v1.7. Kaggle's public slice is only about 840 photos, so the validation on both rulers carries more weight than a small public difference.
 - **Status:** proposed (team to accept)
+
+**D-032 · 2026-11-24 · v1.9 experiment: same-species test-query votes for identity ranking**
+- **Method:** For each query, take its five closest same-species queries by cosine similarity. Add a small normalized vote to each of its top-four catalogue identities when those neighbors rank that identity first. Keep the v1.8 `new_individual` position. All votes use model predictions and provided test descriptors; no query labels enter features or fitting.
+- **Leakage-safe check:** `scripts/35_validate_v1_9_rank.py` uses D-021 animal halves, the 0.72 test-like grouping, report seed 100, and excludes every report query identity from its ranker's gallery. Report labels are used only to score known-identity MAP@5. Results: A→B 0.80846→0.80664 (−0.00183); B→A 0.82001→0.82347 (+0.00346). This is mixed and based on one seed; it does not establish a full-MAP gain. The earlier placement comparison that fit and scored on the same query labels was invalid and is discarded.
+- **Candidate:** `submissions/sub-08-v1.9-2026-11-24.csv`; generated from v1.8 by `scripts/36_make_submission_v1_9.py`; submission checker passes. Kaggle score not yet known.
+- **Decision:** Experimental only. D-030 says prefer models that improve on the 0.72 ruler; with one fold declining and the other improving, v1.9 is not established as better than v1.8.
+- **Status:** proposed
 
 ---
 
