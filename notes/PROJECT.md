@@ -17,10 +17,10 @@ This is the team's single project document. Findings, results and decisions go i
 | `scripts/16_try_sift.py` | SIFT spot matching as a re-rank or a bonus on v1 |
 | `scripts/17_try_background.py` | dropped: subtract how well an animal matches strangers |
 | `scripts/18_try_viewpoint.py` | dropped: bonus or penalty for the same viewpoint |
-| `scripts/19_try_sift_v14.py` | v1.4 plus lined-up spot counts, on the two animal folds |
+| `scripts/19_try_sift_v1_4.py` | v1.4 plus lined-up spot counts, on the two animal folds |
 | `scripts/20_make_submission.py` | writes and checks the submission CSVs (probe, v1, v1.4, v1.5, v1.6) |
 | `scripts/21_try_lda.py` | PCA→LDA fusion sweep (v1 threshold) |
-| `scripts/22_try_lda_v14.py` | LDA fusion plus v1.4 placement |
+| `scripts/22_try_lda_v1_4.py` | LDA fusion plus v1.4 placement |
 | `scripts/23_try_lda_boosts.py` | dropped: mean-prototype, shrinkage LDA, reciprocal-rank fusion |
 | `scripts/24_try_lda_sift_bonus.py` | dropped: SIFT inlier bonus on fused scores |
 | `scripts/25_try_query_expansion.py` | dropped: query expansion / average query expansion |
@@ -422,7 +422,7 @@ Every amount from 0.01 to 0.15 is flat or worse. The best on the tuning seeds is
 
 When the right animal is in the top 8 (92.2% of known queries), it has a median of 9 lined-up spots and the best wrong animal has 2. The right animal has strictly more lined-up spots 63.6% of the time. Replacing the cosine order throws that signal away and loses 0.06. A flat bonus keeps the cosine order and gains about 0.01. The next check asks v1.4 to use the count instead of a hand-set bonus.
 
-**v1.5: v1.4 plus lined-up spot counts** (`scripts/19_try_sift_v14.py`, `src/reid/models/v1_5.py`). v1's ranking is unchanged. For each of its top 4 animals, match the query against that animal's 3 closest catalogue photos and keep the best lined-up count. v1.4's logistic regression gets `log(1 + count)` for those four animals, and the gap between the first and the second, on top of the inputs in D-022. Trained on one half of the animals and scored on the other (D-021).
+**v1.5: v1.4 plus lined-up spot counts** (`scripts/19_try_sift_v1_4.py`, `src/reid/models/v1_5.py`). v1's ranking is unchanged. For each of its top 4 animals, match the query against that animal's 3 closest catalogue photos and keep the best lined-up count. v1.4's logistic regression gets `log(1 + count)` for those four animals, and the gap between the first and the second, on top of the inputs in D-022. Trained on one half of the animals and scored on the other (D-021).
 
 | Fold | v1 | v1.4 | v1.4 + spots | Spots against v1.4 |
 |---|---:|---:|---:|---:|
@@ -448,7 +448,7 @@ On the report half the known-animal scores are 0.776 ± 0.017 and 0.815 ± 0.022
 | 256/128/0.5 | 0.824 ± 0.017 | 0.857 ± 0.021 | +0.017 / +0.016 |
 | **512/128/0.5** | **0.826 ± 0.016** | **0.863 ± 0.021** | **+0.020 / +0.023** |
 
-**LDA ranking + v1.4 placement** (`scripts/22_try_lda_v14.py`). Five report seeds. Nearby α and dims do not beat 512/128/α=0.5 once v1.4 places `new_individual`.
+**LDA ranking + v1.4 placement** (`scripts/22_try_lda_v1_4.py`). Five report seeds. Nearby α and dims do not beat 512/128/α=0.5 once v1.4 places `new_individual`.
 
 | config | A→B v1-place / v1.4-place | B→A v1-place / v1.4-place |
 |---|---:|---:|
@@ -461,7 +461,7 @@ On the report half the known-animal scores are 0.776 ± 0.017 and 0.815 ± 0.022
 
 **Kept model** (`scripts/27_validate_v2_sift.py`). Five report seeds. Adding v1.5's lined-up SIFT counts into the placement model is the extra +0.010 / +0.008 on top of LDA+v1.4.
 
-| Fold (D-021, 31/31) | v1 | v1.4 | v1.5 | LDA ranking+v14 | **v1.6 (LDA + sift placement)** |
+| Fold (D-021, 31/31) | v1 | v1.4 | v1.5 | LDA ranking+v1.4 | **v1.6 (LDA + sift placement)** |
 |---|---:|---:|---:|---:|---:|
 | A tune / B report | 0.809 | 0.816 | 0.830 | 0.834 ± 0.020 | **0.844 ± 0.012** |
 | B tune / A report | 0.830 | 0.840 | 0.854 | 0.858 ± 0.015 | **0.866 ± 0.012** |
@@ -514,7 +514,7 @@ m=1 is flat. Expanding further poisons new animals (AQE m=5 new-animal score 0.6
 
 **HistGradientBoosting shortlist re-rank** (`scripts/26_try_reranker.py`). Top fused animals become (query, animal) rows; a boosting classifier predicts P(match); v1.4 places `new_individual`. Five report seeds. First run died on a gallery-index bug (`IndexError`); numbers below are after that fix.
 
-| fold | LDA+v14 | re-rank+v14 | known | new | Δ |
+| fold | LDA+v1.4 | re-rank+v1.4 | known | new | Δ |
 |---|---:|---:|---:|---:|---:|
 | A→B | 0.834 ± 0.020 | 0.817 ± 0.008 | 0.768 | 0.898 | **−0.017** |
 | B→A | 0.858 ± 0.015 | 0.854 ± 0.022 | 0.829 | 0.895 | −0.004 |
@@ -534,7 +534,7 @@ The right animal is in the top 30 for 96% of known queries. Median inliers: 9 (r
 
 **Identity-balanced triplet embedding** (`scripts/29_try_triplet.py`). PCA 256 → linear map 64, cosine triplet loss, every animal with ≥2 photos sampled equally (4,000 steps). Fuse with original cosine at α=0.5, then v1.4. Aimed at few-photo / cross-view animals that LDA overfits.
 
-| model | A→B | B→A | vs v1+v14 |
+| model | A→B | B→A | vs v1+v1.4 |
 |---|---:|---:|---|
 | v1 + v1.4 | 0.815 ± 0.005 | 0.851 ± 0.020 | — |
 | triplet + v1.4 | 0.809 ± 0.007 | 0.842 ± 0.019 | **−0.006 / −0.009** |
@@ -792,7 +792,7 @@ Rules for this log:
 - **Status:** proposed (built by the team; team to accept). Whether it counts as one of the three versions is Q-14.
 
 **D-023 · 2026-11-23 · Checks after v1.4 stay local; the spot-count model is the one that gained**
-- **Decision:** Record the six checks in §4, "Checks after v1.4". Do not submit any of them yet. The only one that gained is v1.4 plus lined-up SIFT spot counts (`scripts/19_try_sift_v14.py`): about +0.014 on both D-021 folds, on top of v1.4. Grouping unlabelled queries, temporary names, background subtraction, and a fixed same-side bonus or penalty are dropped.
+- **Decision:** Record the six checks in §4, "Checks after v1.4". Do not submit any of them yet. The only one that gained is v1.4 plus lined-up SIFT spot counts (`scripts/19_try_sift_v1_4.py`): about +0.014 on both D-021 folds, on top of v1.4. Grouping unlabelled queries, temporary names, background subtraction, and a fixed same-side bonus or penalty are dropped.
 - **Why:**
   - The dropped checks were flat or worse on the 31/31 report seeds (§4).
   - The spot count is a match of the provided SIFT keypoints (ratio test and a geometric check), which is allowed [PS p.11]. It is not a feature computed from an image.

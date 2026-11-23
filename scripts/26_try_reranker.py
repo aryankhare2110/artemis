@@ -137,7 +137,7 @@ def build_candidate_table(query_pool, external, seed):
 
 
 def rerank_with_model(run, clf):
-    """Return (names_5, scores_5, features_for_v14)."""
+    """Return (names_5, scores_5, features_for_v1_4)."""
     proba = clf.predict_proba(run["X"])[:, 1]
     # group by query
     n = run["n_query"]
@@ -159,7 +159,7 @@ def rerank_with_model(run, clf):
     return names, scores, feats
 
 
-def baseline_v14(run, model):
+def baseline_v1_4(run, model):
     names = run["names"][:, :5]
     scores = run["fused"][:, :5]
     counts = v1_4_new_rank.candidate_counts(names, run["g_ids"])
@@ -171,7 +171,7 @@ def baseline_v14(run, model):
 
 
 folds = [("A→B", first_half, second_half), ("B→A", second_half, first_half)]
-print("| fold | LDA+v14 | re-rank+v14 | known | new | Δ |")
+print("| fold | LDA+v1.4 | re-rank+v1.4 | known | new | Δ |")
 print("|---|---:|---:|---:|---:|---:|")
 
 for fold_name, tune_pool, report_pool in folds:
@@ -211,7 +211,7 @@ for fold_name, tune_pool, report_pool in folds:
 
     base_ws, rr_ws, ks, ns = [], [], [], []
     for r in report_runs:
-        base_preds = baseline_v14(r, base_model)
+        base_preds = baseline_v1_4(r, base_model)
         base_pts = map_at_5(base_preds, r["truth"])
         base_ws.append(weighted(base_pts, r["species"]))
 

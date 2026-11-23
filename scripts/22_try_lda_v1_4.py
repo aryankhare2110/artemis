@@ -2,7 +2,7 @@
 
 Run from the repository root:
 
-    /usr/local/bin/python3 scripts/22_try_lda_v14.py
+    /usr/local/bin/python3 scripts/22_try_lda_v1_4.py
 """
 
 from __future__ import annotations
@@ -91,7 +91,7 @@ def eval_v1(run, threshold=v1_knn.THRESHOLD):
     return weighted(map_at_5(preds, run["truth"]), run["species"])
 
 
-def eval_v14(run, model):
+def eval_v1_4(run, model):
     probs = v1_4_new_rank.class_probabilities(model, run["features"])
     preds = v1_4_new_rank.make_predictions(run["names"], probs)
     points = map_at_5(preds, run["truth"])
@@ -110,7 +110,7 @@ folds = [
 ]
 
 print("31/31 new. Full D-021 seeds. Ranking = LDA fusion; placement = v1.4.")
-print("| config | fold | v1-place | v1.4-place | known | new | Δv14 vs v1-cfg |")
+print("| config | fold | v1-place | v1.4-place | known | new | Δv1.4 vs v1-cfg |")
 print("|---|---|---:|---:|---:|---:|---:|")
 
 for kind, pca_dim, lda_dim, alpha in CONFIGS:
@@ -132,12 +132,12 @@ for kind, pca_dim, lda_dim, alpha in CONFIGS:
             ]),
         )
         v1_scores = [eval_v1(r) for r in report_runs]
-        v14 = [eval_v14(r, model) for r in report_runs]
-        v14_w = np.array([x[0] for x in v14])
+        v1_4 = [eval_v1_4(r, model) for r in report_runs]
+        v1_4_w = np.array([x[0] for x in v1_4])
         print(
             f"| {label} | {fold_name} | {np.mean(v1_scores):.3f}±{np.std(v1_scores, ddof=1):.3f} | "
-            f"{v14_w.mean():.3f}±{v14_w.std(ddof=1):.3f} | "
-            f"{np.mean([x[1] for x in v14]):.3f} | {np.mean([x[2] for x in v14]):.3f} | "
-            f"{v14_w.mean() - np.mean(v1_scores):+.3f} |  ({time.time()-t0:.0f}s)"
+            f"{v1_4_w.mean():.3f}±{v1_4_w.std(ddof=1):.3f} | "
+            f"{np.mean([x[1] for x in v1_4]):.3f} | {np.mean([x[2] for x in v1_4]):.3f} | "
+            f"{v1_4_w.mean() - np.mean(v1_scores):+.3f} |  ({time.time()-t0:.0f}s)"
         )
         sys.stdout.flush()

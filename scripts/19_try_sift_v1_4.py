@@ -2,7 +2,7 @@
 
 Run from the repository root:
 
-    python3 scripts/19_try_sift_v14.py
+    python3 scripts/19_try_sift_v1_4.py
 
 v1 still ranks the animals. For each of its top 4 animals we match the
 query's spots against that animal's 3 closest catalogue photos and keep
@@ -236,18 +236,18 @@ def main():
         print(name, flush=True)
         tune_runs = [make_run(tune_pool, report_pool, seed) for seed in TUNE_SEEDS]
         report_runs = [make_run(report_pool, tune_pool, seed) for seed in REPORT_SEEDS]
-        v1_scores, v14_scores, both_scores = [], [], []
+        v1_scores, v1_4_scores, both_scores = [], [], []
         for run in report_runs:
             pts = map_at_5(v1_knn.place_new(run["names"], run["scores"]), run["truth"])
             v1_scores.append(weighted(pts, run["species"]))
-        v14, _, _ = fit_and_score(tune_runs, report_runs, "base")
+        v1_4, _, _ = fit_and_score(tune_runs, report_runs, "base")
         both, known, new = fit_and_score(tune_runs, report_runs, "spots")
         v1_scores = np.asarray(v1_scores)
-        v14 = np.asarray(v14)
+        v1_4 = np.asarray(v1_4)
         both = np.asarray(both)
-        delta = both - v14
+        delta = both - v1_4
         print(
-            f"{name:<22} {mean_std(v1_scores):>14} {mean_std(v14):>14} "
+            f"{name:<22} {mean_std(v1_scores):>14} {mean_std(v1_4):>14} "
             f"{mean_std(both):>14} {delta.mean():+.3f} ± {delta.std(ddof=1):.3f}"
         )
         print(f"{'':<22} known {mean_std(known)}  new {mean_std(new)}")

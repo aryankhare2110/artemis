@@ -1,4 +1,4 @@
-"""v1.5: v1.4 plus lined-up SIFT spot counts (scripts/19_try_sift_v14.py).
+"""v1.5: v1.4 plus lined-up SIFT spot counts (scripts/19_try_sift_v1_4.py).
 
 v1 still ranks the animals. For each of the top 4, the query is matched to
 that animal's 3 closest catalogue photos. The best count of spots that line

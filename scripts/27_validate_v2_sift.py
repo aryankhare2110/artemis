@@ -114,7 +114,7 @@ folds = [("A→B", first_half, second_half), ("B→A", second_half, first_half)]
 print("| model | fold | MAP@5 | known | new |")
 print("|---|---|---:|---:|---:|")
 
-for use_sift, label in [(False, "v2 (LDA+v14)"), (True, "v2.1 (LDA+v14+sift)")]:
+for use_sift, label in [(False, "v2 (LDA+v1.4)"), (True, "v2.1 (LDA+v1.4+sift)")]:
     for fold_name, tune_pool, report_pool in folds:
         t0 = time.time()
         tune = [prepare(tune_pool, report_pool, s, use_sift) for s in TUNE_SEEDS]

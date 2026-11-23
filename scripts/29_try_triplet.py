@@ -154,7 +154,7 @@ def prepare(query_pool, external, seed, use_triplet):
 folds = [("A→B", first_half, second_half), ("B→A", second_half, first_half)]
 print("| model | fold | MAP@5 | known | new |")
 print("|---|---|---:|---:|---:|")
-for use, label in [(False, "v1+v14"), (True, "triplet+v14")]:
+for use, label in [(False, "v1+v1.4"), (True, "triplet+v1.4")]:
     for fold_name, tune_pool, report_pool in folds:
         t0 = time.time()
         tune = [prepare(tune_pool, report_pool, s, use) for s in TUNE_SEEDS]
