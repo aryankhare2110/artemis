@@ -30,6 +30,16 @@ This is the team's single project document. Findings, results and decisions go i
 | `scripts/29_try_triplet.py` | dropped: identity-balanced triplet embedding |
 | `scripts/31_try_more.py` | dropped: whitening, capped LDA, reciprocal QE, same-side, k-reciprocal |
 | `scripts/32_validate_v1_7.py` | v1.7 against v1.6 on the D-021 folds, plus placement and SIFT variants |
+| `scripts/33_validate_v1_8.py` | v1.8 against v1.7 on the D-021 folds, on both rulers (0.85 and 0.72) |
+| `scripts/40_test_like_ruler.py` | test-like validation (bursts at 0.72 / 0.75): profiles, and v1.6 / v1.7 re-scored (D-030) |
+| `scripts/50_failure_breakdown.py` | which known queries fall outside the top 4, and why |
+| `scripts/51_try_keypoint_filter.py` | learned keypoint filter: exhaustive SIFT matching with and without it |
+| `scripts/52_v1_7_tweak_sweep.py` | v1.7 tweaks (cluster clues, bagging, hyena weighting, thinned training, signed sqrt, 10 splits) |
+| `scripts/53_try_opposite_side.py` | projection learned from opposite-side pairs, on hard cross-side queries |
+| `scripts/54_try_per_species.py` | per-species ranking settings, with the opposite-side projection for hyenas |
+| `scripts/55_try_mlp_embedding.py` | MLP hidden layer as a descriptor, then kNN |
+| `scripts/56_try_plda.py` | PLDA as a ranker and as a new-vs-known score, on both rulers |
+| `scripts/57_try_vlad.py` | VLAD descriptor built from SIFT, alone and mixed into v1.6 |
 
 Shared code lives in `src/reid/`.
 
@@ -185,7 +195,35 @@ A typical split has about 2,500 queries: about 770 hyena and 1,735 leopard, of w
 - **The new-animal share by species is unknown.** The probe says about 31% overall on the public slice, not the separate hyena and leopard rates. Different plausible splits around 31% move v1's local score between 0.818 and 0.831 (§4, v1.2).
 - **Validation may still be easier than the test for known animals.** Even at the threshold that fits 31% new animals, v1 puts `new_individual` first for about 43% of test photos. Some known test animals must therefore look less familiar than our validation's known queries do.
 - **Big leopards dominate the known queries.** Two-thirds of known queries (about 770 of 1,160) are animals with 11 or more gallery photos. If the test's known animals are mostly small ones, validation will be optimistic.
-- **The grouping threshold of 0.85 was picked so the validation best-match histogram is close to the test's** (table above).
+- **The grouping threshold of 0.85 was picked so the validation best-match histogram is close to the test's** (table above). That was done under the 40/60 new share, before the probe. See the next part for what changes at 31%.
+
+### Test-like validation (2026-11-24, D-030)
+
+**The problem.** Our local scores have sat about 0.05 above Kaggle for every model (v1.6: 0.855 local, 0.803 public). The 0.85 grouping was matched to the test when we assumed about half the test photos were new. With the real share of about 31%, there are more known queries, so to give the test's profile they have to look *less* familiar than ours do. In plain words: in the test, known animals were photographed on a different occasion from their catalogue photos. Our validation's known queries still often have a photo from the same occasion in the catalogue.
+
+**The fix.** Link photos of one animal into groups at a lower similarity (0.72 or 0.75 instead of 0.85). Groups then cover a whole occasion rather than only near-copies, so hiding a group hides the occasion. Everything else in the split is unchanged (31/31, D-021 halves).
+
+**Profiles** (`scripts/40_test_like_ruler.py`, part 1; report halves, seeds 100–104). No labels needed.
+
+| Set | Median best match | 90th percentile | Share > 0.8 | Share < 0.525 | Has a query twin > 0.85 | Nearest photo is a query |
+|---|---:|---:|---:|---:|---:|---:|
+| **Real test** | **0.528** | **0.778** | **7.4%** | **49.4%** | **10.0%** | **53.0%** |
+| Groups at 0.85 (used so far) | 0.569 | 0.796 | 9.9% | 42.0% | 19.9% | 51.4% |
+| Groups at 0.75 | 0.552 | 0.720 | 1.9% | 44.9% | 22.4% | 62.9% |
+| Groups at 0.72 | 0.540 | 0.688 | 1.5% | 46.5% | 19.8% | 64.2% |
+
+**Does it predict Kaggle?** (`scripts/40_test_like_ruler.py`, part 2). v1.6 and v1.7 exactly as submitted (`src/reid/models/v1_7.py`), placement trained on 0.85 splits as in the submissions. Weighted MAP@5, D-021 folds, report seeds 100–104.
+
+| Ruler | v1.6 | v1.7 | Gain v1.6 → v1.7 |
+|---|---:|---:|---:|
+| Groups at 0.85 (§4) | 0.855 | 0.880 | +0.025 |
+| Groups at 0.75 | 0.827 | 0.848 | +0.021 |
+| **Groups at 0.72** | **0.792** | **0.813** | **+0.021** |
+| **Kaggle public** | **0.803** | **0.828** | **+0.025** |
+
+- **Groups at 0.72 land within about 0.01–0.015 of Kaggle** (slightly pessimistic) and keep the size of the gain. The old ruler was 0.05 optimistic. The gap was the ruler, not a hidden bug or bad luck.
+- **Training the placement model on matching splits** (0.72 for 0.72, 0.75 for 0.75) instead of 0.85: v1.6 +0.003 / +0.002, v1.7 +0.007 / +0.004, but per fold it is inconsistent (v1.7 at 0.72: +0.019 on A→B, −0.005 on B→A). It trades new-animal points for known-animal points (v1.7 at 0.72: known 0.745 → 0.778, new 0.953 → 0.904). Too noisy to adopt on its own.
+- **Remaining mismatch.** All the splits have about twice the test's share of query twins (20% against 10%), and the looser groups make "nearest photo is a query" too common (64% against 53%). Features about test twins (v1.7, D-028) therefore look more useful locally than they are on Kaggle. The test also has a small tail of near-copies (7.4% above 0.8) that looser groups remove. A mixed split could fix both: hide whole occasions, keep a few near-copies, and thin out photos per hidden occasion.
 
 ---
 
@@ -203,8 +241,9 @@ Validation scores depend on the split, so each one names its setup. "40/60" is t
 | 4 | `submissions/sub-04-v1.5-2026-11-23.csv` | v1.5: v1.4 plus lined-up spot counts | 0.830 / 0.854 (A→B / B→A) | **0.78742** | to do |
 | 5 | `submissions/sub-05-v1.6-2026-11-23.csv` | v1.6: LDA-fused ranking + sift placement | 0.844 / 0.866 (A→B / B→A) | **0.80290** | to do |
 | 6 | `submissions/sub-06-v1.7-2026-11-24.csv` | v1.7: + MLP blend, SIFT bonus, test twins, boosted placement | 0.871 / 0.889 (A→B / B→A) | **0.82790** | to do |
+| 7 | `submissions/sub-07-v1.8-2026-11-24.csv` | v1.8: + PLDA and filtered-spot placement inputs, 10 training splits | 0.874 / 0.891 (0.85 ruler); 0.803 / 0.842 (0.72 ruler) | **0.83486** | to do |
 
-All six CSVs are written by `scripts/20_make_submission.py` and checked with `python3 scripts/20_make_submission.py check <file>`. The probe gets one warning, "fewer than 5 labels", which is expected for a probe.
+All seven CSVs are written by `scripts/20_make_submission.py` and checked with `python3 scripts/20_make_submission.py check <file>`. The probe gets one warning, "fewer than 5 labels", which is expected for a probe.
 
 **How to tag a submission** (D-010). After uploading, tag the commit that holds the code and the CSV, put the public score in the message, and push the tag:
 
@@ -213,7 +252,7 @@ git tag -a sub-NN-vX-YYYY-MM-DD -m "Kaggle submission #NN, YYYY-MM-DD: <model>. 
 git push origin sub-NN-vX-YYYY-MM-DD
 ```
 
-If you upload on a different day from the one in the file name, rename the file so both use the upload date. **Still to do:** tag #1 (`sub-01-v0-2026-11-22`), #2 (`sub-02-v1-2026-11-22`), #3 (`sub-03-v1.4-2026-11-22`), #4 (`sub-04-v1.5-2026-11-23`), #5 (`sub-05-v1.6-2026-11-23`) and #6 (`sub-06-v1.7-2026-11-24`).
+If you upload on a different day from the one in the file name, rename the file so both use the upload date. **Still to do:** tag #1 (`sub-01-v0-2026-11-22`), #2 (`sub-02-v1-2026-11-22`), #3 (`sub-03-v1.4-2026-11-22`), #4 (`sub-04-v1.5-2026-11-23`), #5 (`sub-05-v1.6-2026-11-23`), #6 (`sub-06-v1.7-2026-11-24`) and #7 (`sub-07-v1.8-2026-11-24`).
 
 **What the probe tells us.** With `new_individual` first everywhere, a photo scores 1 if its animal is new and 0 otherwise. So the public score *is* the share of new animals among the public 30% of test photos (about 840 photos, ±0.035 at 95% confidence). It's one combined number for both species (see Q-12). **Result: 0.31113, so about 31% of test photos are new animals** (§2).
 
@@ -591,6 +630,55 @@ How the gain builds up (from an earlier run of the same pieces, logistic placeme
 - **Public leaderboard (2026-11-24): 0.82790**, which is **+0.025** over v1.6's 0.80290: the same size as the local gain. Compared with v1.6, the first guess changes on 9.7% of test rows, mostly `new_individual` first → an animal first (6.8%). `new_individual` goes first for 41.9% of rows (v1.6: about 46%).
 - Not tested in this run: the signed square root of the descriptor (about +0.003 on plain kNN) and 10 training splits instead of 5.
 
+### Checks after v1.7 (2026-11-23 and 24)
+
+**Where the remaining points are** (`scripts/50_failure_breakdown.py`; v1.6 ranking, 0.85 split, seeds 100–102). 9.0% of known queries have the right animal outside the top 4; they score zero whatever the placement does. Compared with known queries ranked 1st:
+
+| | Ranked 1st | Outside top 4 |
+|---|---:|---:|
+| Catalogue has a photo with the same viewpoint | 96% | 54% |
+| Left/right query, same side in catalogue | 99% | 49% |
+| Median catalogue photos of the animal | 34 | 4 |
+| Animal has 1–2 catalogue photos | 3% | 41% |
+| Median similarity to the right animal | 0.67 | 0.24 |
+| Leopards | 71% | 76% |
+
+By main cause: **no catalogue photo with the same viewpoint 46%** (mostly leopards, whose two sides have different rosettes), **same view available but the descriptor sees no resemblance 40%**, only 1–2 catalogue photos 11%, few keypoints 3%. Keypoint count barely matters.
+
+**Upper bounds from the Kaggle scores.** Fitting v1.4's class probabilities to the four public scores of submissions #1–#4 (same top-4 animals, different `new_individual` positions) gives, on the real test: right animal 1st about 52%, new 31%, right animal 2nd–4th 6%, right animal outside the top 4 about 11%. With v1's ranking, the best possible placement scores about 0.787, and a perfect new-vs-known decision about 0.85. Large gains therefore have to come from the photos outside the top 4, which the failure breakdown shows are mostly unseen sides or no resemblance.
+
+**Ideas tested** (weighted MAP@5; "change" is against the model each idea was added to, on the same splits):
+
+| Idea | Script | Result |
+|---|---|---|
+| Keypoint filter as the basis of a SIFT-first system: logistic or boosted model on RootSIFT + position, learned from same-animal inliers | `51_try_keypoint_filter.py` | Keypoint AUC 0.60–0.64. Exhaustive matching on hard queries gets worse (right animal 1st 17% → 14% → 6% keeping 50% / 30%), but new animals' false matches drop sharply (10+ spots with a wrong animal: 63% → 9%). **Not a ranker; used as a placement input in v1.8.** |
+| Cluster clues, bagged placement, hyena-weighted placement, placement trained on twin-thinned splits, signed square root, 10 training splits | `52_v1_7_tweak_sweep.py` | All within ±0.004 of v1.7 on normal and twin-thinned splits. Only 10 training splits is positive on every split (+0.001 to +0.002); used in v1.8. |
+| Opposite-side projection (LDA from same-animal left–right pairs only) | `53_try_opposite_side.py` | Hard hyena queries (animal has only opposite-side photos): right animal 1st 19–26% → 35–41%. Leopards: no gain. Too few such queries to matter overall. |
+| Per-species settings, with the opposite-side projection for hyenas | `54_try_per_species.py` | v1.7's shared settings are best for both species (opposite-side for hyenas −0.001). |
+| MLP hidden layer as a learned descriptor, then kNN | `55_try_mlp_embedding.py` | Alone about equal to v1; +0.002 on top of v1.6. |
+| PLDA (probabilistic LDA, two-covariance model) as a ranker | `56_try_plda.py` | Worse than v1.6 as a ranker on both rulers. Its "known animal?" score separates new from known better on one test-like seed (AUC 0.801 → 0.859). **Used as a placement input in v1.8.** |
+| VLAD descriptor from SIFT (64-word vocabulary), alone and mixed into v1.6 | `57_try_vlad.py` | Alone 0.48 MAP@5. Mixed in: +0.000 to +0.002. Dropped. |
+| Classifiers (one mean per animal, softmax, linear and RBF SVM, MLP alone), RBF kernel sum per animal, pairwise "same animal?" models, whole-catalogue keypoint voting (LNBNN), cluster-level vote over test photos, descriptor length, photo-count prior, MLP blend tuning | one-off scripts, not kept | All tied with or below v1 / v1.6, except the MLP blend (in v1.7). Summarised in `notes/approaches_summary.md`. |
+
+### v1.8: PLDA and filtered spot counts as placement inputs
+
+**How it works** (`src/reid/models/v1_8.py`, `src/reid/plda.py`, `src/reid/keypoint_filter.py`, D-031). The ranking is exactly v1.7's. Only the placement model (boosted trees, as in v1.7) gets more inputs, and it learns from 10 validation splits instead of 5:
+1. **PLDA scores.** Probabilistic LDA models each animal as an identity point with photos scattered around it, and gives a likelihood ratio "this photo belongs to this animal" against "it is a new animal". Each animal is enrolled once per side (left / right / other). The inputs are the scores of the top 5 animals, the best score over all animals and its margin over the second best. As a ranker PLDA is worse than v1.6, but its new-vs-known signal is different from cosine's (§4, checks after v1.7).
+2. **Filtered spot counts.** A keypoint filter, learned from catalogue photos only, keeps the half of each photo's keypoints that look most like coat spots. Lined-up spots are then counted against the top 4 animals' 3 closest photos. With the filter, a new animal reaches 10+ spots with a wrong animal 9% of the time instead of 63%, so a high filtered count is strong evidence for a known animal.
+
+**Validation** (`scripts/33_validate_v1_8.py`). D-021 folds, five report seeds, paired against v1.7 on identical splits, on both rulers (D-030). The keypoint filter for fold X→Y is trained only on catalogue photos of half X.
+
+| Model | 0.85 A→B | 0.85 B→A | Change (0.85) | 0.72 A→B | 0.72 B→A | **Change (0.72, ≈ Kaggle)** |
+|---|---:|---:|---:|---:|---:|---:|
+| v1.7 | 0.871 ± 0.005 | 0.889 ± 0.013 | — | 0.796 ± 0.023 | 0.833 ± 0.019 | — |
+| **v1.8** | **0.874 ± 0.006** | **0.891 ± 0.013** | **+0.003 ± 0.003 / +0.002 ± 0.001** | **0.803 ± 0.028** | **0.842 ± 0.016** | **+0.008 ± 0.005 / +0.010 ± 0.004** |
+
+How the pieces add up (same splits; from the run that chose them, change on the 0.72 ruler, A→B / B→A): 10 training splits +0.003 / +0.001; + PLDA inputs +0.004 / +0.008; + filtered spots +0.007 / +0.003; + both **+0.008 / +0.010**. PLDA and the filtered spots help on different halves, and together they gain on both.
+
+- The gain is larger on the test-like ruler than on the old one, as expected: both inputs help with known animals photographed on a different occasion, which the test has more of.
+- **Expected Kaggle score: about 0.833–0.838** (v1.7 0.828 + the 0.72-ruler gain of about +0.009), within Kaggle's ±0.01 noise.
+- **Public leaderboard (2026-11-24): 0.83486**, which is **+0.007** over v1.7's 0.82790, in line with the test-like ruler's prediction. Compared with v1.7, the first guess changes on 3.9% of test rows; `new_individual` goes first for 41.5% of rows (v1.7: 41.9%). **v1.8 is our best model.**
+
 ---
 
 ## 5. Decision log
@@ -874,6 +962,29 @@ Rules for this log:
   - SIFT on 15 animals × 5 photos: no gain, slower
   - v1.7 without test twins: about 0.009 lower locally, but does not depend on D-028
 - **Result (2026-11-24):** submission #6, public score 0.82790 (v1.6: 0.80290).
+- **Status:** proposed (team to accept)
+
+**D-030 · 2026-11-24 · Judge new models on a test-like split (groups at 0.72) as well as the old one**
+- **Decision:** From now on, report every new model's score on the split with near-duplicate groups at **0.72** (`scripts/40_test_like_ruler.py`) next to the 0.85 split (D-012, D-020, D-021). Prefer a change only if it gains on the 0.72 split too. Keep 0.85 for continuity with earlier rows.
+- **Why:**
+  - The 0.85 threshold was chosen under the 40/60 share, before the probe (§3).
+  - At 0.72, v1.6 and v1.7 score 0.792 and 0.813 locally against 0.803 and 0.828 on Kaggle, and the gain between them (+0.021) matches Kaggle's (+0.025). The 0.85 split is about 0.05 optimistic for both (§3, test-like validation).
+  - A ruler that predicts Kaggle lets us test ideas without spending submissions.
+- **Alternatives:**
+  - Groups at 0.75: still about 0.02 optimistic.
+  - A mixed split that also matches the test's share of query twins: better in principle, not built yet.
+  - Train placement on 0.72 splits as well: +0.004 to +0.007 on average but inconsistent across folds; not adopted yet.
+- **Status:** proposed (team to accept)
+
+**D-031 · 2026-11-24 · v1.8 = v1.7 + PLDA and filtered-spot placement inputs, 10 training splits; submission #7**
+- **Decision:** Submission #7 is `submissions/sub-07-v1.8-2026-11-24.csv`, written by `python3 scripts/20_make_submission.py v1.8` from `src/reid/models/v1_8.py`, the module `scripts/33_validate_v1_8.py` validates. The ranking is unchanged from v1.7. For the submission, the keypoint filter learns from all training photos, never test photos.
+- **Why:** It beats v1.7 on both folds and both rulers: +0.003 / +0.002 on the 0.85 split, +0.008 / +0.010 on the 0.72 split, which tracks Kaggle (§4, v1.8).
+- **Alternatives:**
+  - only PLDA inputs or only filtered spots: each gains on one fold only
+  - keypoint filter as a ranker (SIFT-first): loses on hard queries
+  - keep v1.7: about 0.009 lower on the 0.72 ruler
+- **Result (2026-11-24):** submission #7, public score 0.83486 (v1.7: 0.82790). It meets the rule below, so v1.8 is the model to upload last unless something better appears.
+- **Rule for the final upload (27 Nov):** upload v1.8 last if its public score is not clearly below v1.7's (no lower than about 0.822); otherwise keep v1.7. Kaggle's public slice is only about 840 photos, so the validation on both rulers carries more weight than a small public difference.
 - **Status:** proposed (team to accept)
 
 ---

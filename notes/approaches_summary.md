@@ -21,6 +21,7 @@ A summary of every approach the team has tried, what each one is, and what it sc
 | 4 | v1.5 | v1.4 plus SIFT "lined-up spot" counts as extra clues for that decision. | 0.830 / 0.854 | **0.787** |
 | 5 | v1.6 | The ranking mixes cosine 50/50 with cosine after an LDA projection. | 0.844 / 0.866 | **0.803** |
 | 6 | v1.7 | v1.6 plus an MLP blend, a SIFT bonus, test twins and boosted-tree placement. | 0.871 / 0.889 | **0.828** |
+| 7 | v1.8 | v1.7 plus two new clues for the new-animal decision (PLDA scores, spot counts after a learned keypoint filter), trained on 10 splits. | 0.874 / 0.891 | **0.835** |
 
 The probe showed that **about 31% of test photos are new animals**. We had guessed about 50%.
 
@@ -117,7 +118,7 @@ Only the test-twin *clues for placement* helped (section 3).
 | Published methods (whale-competition winners, WildFusion, open-set re-ID papers) | Their big gains come from training networks on images, pretrained keypoint matchers or extra data. All three are banned by our rules. |
 
 **Bottom line**
-- We have tried about 45 approaches. Seven helped, and all seven are in v1.7: the 0.768 → 0.828 path on Kaggle.
+- We have tried about 45 approaches. Seven helped, and all seven are in v1.7: the 0.768 → 0.828 path on Kaggle; v1.8 adds PLDA and filtered-spot clues for 0.835.
 - Every model trained on the given descriptor re-learns roughly the same information, so they all land around 0.83–0.85 locally.
 - SIFT is the only independent source of information, and classical SIFT is much weaker than the descriptor.
 - A jump to about 0.9 would need new information about the ~11% of test photos we can't place, and the rules exclude every such source.

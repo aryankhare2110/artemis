@@ -12,3 +12,6 @@ reid_student_data_main/sift_features_*.npz
 
 # Training photos: the rules don't allow using them, and they're ~380 MB (D-017).
 train_images_*/
+
+# Cached intermediate results of slow experiments (rebuilt by the scripts that write them).
+cache/
