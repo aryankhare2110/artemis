@@ -6,6 +6,7 @@ Run from the repository root:
     python3 scripts/20_make_submission.py v1         # submission #2: v1 baseline
     python3 scripts/20_make_submission.py v1.4       # submission #3: learned new_individual rank
     python3 scripts/20_make_submission.py v1.5       # submission #4: v1.4 plus lined-up spot counts
+    python3 scripts/20_make_submission.py v1.6       # submission #5: LDA-fused ranking + v1.5 placement
     python3 scripts/20_make_submission.py check submissions/<file>.csv
 
 File names follow the git-tag convention (D-010): sub-NN-vX-YYYY-MM-DD.csv.
@@ -26,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from reid.data import DATA_DIR, SiftStore, load_global_features, load_tables, unit_length  # noqa: E402
 from reid.metrics import check_submission, read_submission, to_submission  # noqa: E402
-from reid.models import v1_4_new_rank, v1_5, v1_knn  # noqa: E402
+from reid.models import v1_4_new_rank, v1_5, v1_knn, v2_lda  # noqa: E402
 from reid.validation import make_split, near_duplicate_groups  # noqa: E402
 
 SUBMISSIONS = ROOT / "submissions"
@@ -34,8 +35,10 @@ PROBE_FILE = SUBMISSIONS / "sub-01-v0-2026-11-22.csv"
 V1_FILE = SUBMISSIONS / "sub-02-v1-2026-11-22.csv"
 V1_4_FILE = SUBMISSIONS / "sub-03-v1.4-2026-11-22.csv"
 V1_5_FILE = SUBMISSIONS / "sub-04-v1.5-2026-11-23.csv"
+V1_6_FILE = SUBMISSIONS / "sub-05-v1.6-2026-11-23.csv"
 NEW_SHARE = {"hyena": 0.31, "leopard": 0.31}
 TRAIN_SEEDS = [0, 1, 2, 3, 4]
+V16_PCA, V16_LDA, V16_ALPHA = 512, 128, 0.5
 
 
 def check(path: Path) -> bool:
@@ -167,19 +170,128 @@ def make_v1_5() -> Path:
     return V1_5_FILE
 
 
+def _v2_names_scores_inliers(query_Z, query_species, query_ids, query_store,
+                             gallery_Z, gallery_ids, gallery_species, gallery_image_ids,
+                             gallery_store, projectors):
+    """LDA-fused top-5 plus lined-up SIFT counts for the top 4 (v1.5-style)."""
+    from reid.data import cosine as _cosine
+
+    query_P = v2_lda.project(query_Z, query_species, projectors)
+    gallery_P = v2_lda.project(gallery_Z, gallery_species, projectors)
+    names, scores = v2_lda.fused_top_identities(
+        query_Z, query_P, query_species,
+        gallery_Z, gallery_P, gallery_ids, gallery_species,
+        alpha=V16_ALPHA,
+    )
+    q_cache = v1_5._cache_for(query_store)
+    g_cache = q_cache if query_store is gallery_store else v1_5._cache_for(gallery_store)
+    inliers = np.zeros((len(query_Z), 4), dtype=np.float32)
+    for sp in np.unique(query_species):
+        q = np.where(query_species == sp)[0]
+        g = np.where(gallery_species == sp)[0]
+        S = (1.0 - V16_ALPHA) * _cosine(query_Z[q], gallery_Z[g])
+        S = S + V16_ALPHA * _cosine(query_P[q], gallery_P[g])
+        for local_i, qi in enumerate(q):
+            q_xy, q_desc = q_cache.get(query_ids[qi])
+            photo_sims = np.full(len(gallery_Z), -np.inf, dtype=np.float32)
+            photo_sims[g] = S[local_i]
+            for j in range(4):
+                animal = names[qi, j]
+                if animal is None:
+                    continue
+                idxs = np.flatnonzero(gallery_ids == animal)
+                if not len(idxs):
+                    continue
+                sims = photo_sims[idxs]
+                take = min(v1_5.N_PHOTOS, len(idxs))
+                choice = np.argpartition(-sims, take - 1)[:take]
+                best = 0
+                for c in choice:
+                    g_xy, g_desc = g_cache.get(gallery_image_ids[idxs[c]])
+                    best = max(best, v1_5._match_inliers(q_xy, q_desc, g_xy, g_desc))
+                inliers[qi, j] = best
+    return names, scores, inliers
+
+
+def make_v1_6() -> Path:
+    """PCA→LDA fused ranking (α=0.5) + v1.5-style placement with SIFT features.
+
+    Validated in scripts/27_validate_v2_sift.py (~0.844 / 0.866 on D-021 folds).
+    """
+    SUBMISSIONS.mkdir(exist_ok=True)
+    train, test = load_tables()
+    Ztr = unit_length(load_global_features(train.id))
+    ids = train.identity.to_numpy()
+    image_ids = train.id.to_numpy()
+    species = train.species.to_numpy()
+    viewpoints = train.viewpoint.fillna("(missing)").to_numpy()
+    groups = near_duplicate_groups(ids, Ztr)
+    train_spots = SiftStore("train")
+
+    training_features = []
+    training_labels = []
+    for seed in TRAIN_SEEDS:
+        split = make_split(train, groups, seed, new_share=NEW_SHARE)
+        q, g = split.query, split.gallery
+        proj = v2_lda.fit_projectors(
+            Ztr[g], ids[g], species[g], pca_dim=V16_PCA, lda_dim=V16_LDA,
+        )
+        names, scores, inliers = _v2_names_scores_inliers(
+            Ztr[q], species[q], image_ids[q], train_spots,
+            Ztr[g], ids[g], species[g], image_ids[g], train_spots, proj,
+        )
+        counts = v1_4_new_rank.candidate_counts(names, ids[g])
+        training_features.append(v1_5.build_features(
+            scores, counts, species[q], viewpoints[q], inliers,
+        ))
+        training_labels.append(v1_4_new_rank.training_labels(names, split.truth))
+        print(f"v1.6: trained on seed {seed} ({len(q)} queries)", flush=True)
+
+    model = v1_4_new_rank.fit(
+        np.vstack(training_features), np.concatenate(training_labels)
+    )
+
+    projectors = v2_lda.fit_projectors(
+        Ztr, ids, species, pca_dim=V16_PCA, lda_dim=V16_LDA,
+    )
+    Zte = unit_length(load_global_features(test.id))
+    test_species = test.species.to_numpy()
+    names, scores, inliers = _v2_names_scores_inliers(
+        Zte, test_species, test.id.to_numpy(), SiftStore("test"),
+        Ztr, ids, species, image_ids, train_spots, projectors,
+    )
+    counts = v1_4_new_rank.candidate_counts(names, ids)
+    features = v1_5.build_features(
+        scores, counts, test_species,
+        test.viewpoint.fillna("(missing)").to_numpy(), inliers,
+    )
+    probabilities = v1_4_new_rank.class_probabilities(model, features)
+    guesses = v1_4_new_rank.make_predictions(names, probabilities)
+    to_submission(test.id, guesses).to_csv(V1_6_FILE, index=False)
+    rank_share = np.bincount(
+        v1_4_new_rank.choose_new_positions(probabilities) - 1, minlength=5
+    ) / len(test)
+    print(
+        f"v1.6 (PCA{V16_PCA}/LDA{V16_LDA}/α={V16_ALPHA}+sift): new_individual rank shares: "
+        + ", ".join(f"{i + 1}={share:.1%}" for i, share in enumerate(rank_share))
+    )
+    return V1_6_FILE
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["probe", "v1", "v1.4", "v1.5", "check"])
+    ap.add_argument("what", choices=["probe", "v1", "v1.4", "v1.5", "v1.6", "check"])
     ap.add_argument("path", nargs="?")
     a = ap.parse_args()
     if a.what == "check":
         ok = check(Path(a.path).resolve())
     else:
-        path = (
-            make_probe() if a.what == "probe" else
-            make_v1() if a.what == "v1" else
-            make_v1_4() if a.what == "v1.4" else
-            make_v1_5()
-        )
+        path = {
+            "probe": make_probe,
+            "v1": make_v1,
+            "v1.4": make_v1_4,
+            "v1.5": make_v1_5,
+            "v1.6": make_v1_6,
+        }[a.what]()
         ok = check(path)
     sys.exit(0 if ok else 1)

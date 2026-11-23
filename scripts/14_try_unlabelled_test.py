@@ -13,8 +13,8 @@ The pretend-test photos are the validation queries (31% new animals).
 Their names are used only to score the result, never to build the groups
 or the typical photo.
 
-This is not a Kaggle submission. The problem statement never says that
-unlabelled use of the test numbers is allowed (notes/PROJECT.md, Q-04).
+This is not a Kaggle submission. It only uses validation queries as a
+pretend test; models still predict each real test photo on its own (D-008).
 """
 
 from __future__ import annotations

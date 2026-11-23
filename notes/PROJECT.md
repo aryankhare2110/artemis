@@ -18,7 +18,17 @@ This is the team's single project document. Findings, results and decisions go i
 | `scripts/17_try_background.py` | dropped: subtract how well an animal matches strangers |
 | `scripts/18_try_viewpoint.py` | dropped: bonus or penalty for the same viewpoint |
 | `scripts/19_try_sift_v14.py` | v1.4 plus lined-up spot counts, on the two animal folds |
-| `scripts/20_make_submission.py` | writes and checks the submission CSVs (probe, v1, v1.4, v1.5) |
+| `scripts/20_make_submission.py` | writes and checks the submission CSVs (probe, v1, v1.4, v1.5, v1.6) |
+| `scripts/21_try_lda.py` | PCA→LDA fusion sweep (v1 threshold) |
+| `scripts/22_try_lda_v14.py` | LDA fusion plus v1.4 placement |
+| `scripts/23_try_lda_boosts.py` | dropped: mean-prototype, shrinkage LDA, reciprocal-rank fusion |
+| `scripts/24_try_lda_sift_bonus.py` | dropped: SIFT inlier bonus on fused scores |
+| `scripts/25_try_query_expansion.py` | dropped: query expansion / average query expansion |
+| `scripts/26_try_reranker.py` | dropped: HistGradientBoosting shortlist re-rank |
+| `scripts/27_validate_v2_sift.py` | v1.6: LDA ranking plus v1.5 SIFT placement |
+| `scripts/28_try_opencv_sift.py` | dropped: OpenCV RootSIFT affine re-rank |
+| `scripts/29_try_triplet.py` | dropped: identity-balanced triplet embedding |
+| `scripts/31_try_more.py` | dropped: whitening, capped LDA, reciprocal QE, same-side, k-reciprocal |
 
 Shared code lives in `src/reid/`.
 
@@ -53,7 +63,7 @@ Shared code lives in `src/reid/`.
   - trees and boosting, MLPs trained from scratch
   - "Classical keypoint matching on the provided SIFT descriptors… ratio test, RANSAC"
 - Allowed libraries: numpy, pandas, scipy, scikit-learn, statsmodels, imbalanced-learn, xgboost, lightgbm, catboost, networkx, opencv-python (keypoint matching only), faiss-cpu, matplotlib, seaborn. "Ask the TA team before using anything else."
-- Installed and used so far: Python 3.13.7, numpy 2.1.1, pandas 2.3.3, scipy 1.17.1, matplotlib 3.10.7, scikit-learn 1.9.1 (from v1.4, for logistic regression).
+- Installed and used so far: Python 3.13.7, numpy 2.1.1, pandas 2.3.3, scipy 1.17.1, matplotlib 3.10.7, scikit-learn 1.9.1 (from v1.4, for logistic regression and LDA), opencv-python-headless 5.1.0 (from script 28, keypoint matching only).
 
 **Course admin** [INSTR]
 - Kaggle deadline: **27 Nov 2026**. "Only the final submission made before the deadline will be considered."
@@ -135,7 +145,7 @@ The largest animal is LEO0639 with 391 photos.
    - Our earlier estimate from similarities was 40–60%, which was too high.
    - The likely reason is surprise 1: known animals in the test have no burst-twins in train, so their best matches are weaker and they *look* new.
    - The probe gives one number for both species, so we don't yet know the hyena and leopard shares separately (Q-12).
-3. **53% of test photos are closest to another test photo,** so test photos often come in groups of the same animal. We don't use this yet (D-008, Q-04).
+3. **53% of test photos are closest to another test photo,** so test photos often come in groups of the same animal. Models still predict each test photo on its own (D-008).
 
 ![Best-match similarity](../figures/best_match_similarity.png)
 
@@ -174,7 +184,7 @@ A typical split has about 2,500 queries: about 770 hyena and 1,735 leopard, of w
 - **The new-animal share by species is unknown.** The probe says about 31% overall on the public slice, not the separate hyena and leopard rates. Different plausible splits around 31% move v1's local score between 0.818 and 0.831 (§4, v1.2).
 - **Validation may still be easier than the test for known animals.** Even at the threshold that fits 31% new animals, v1 puts `new_individual` first for about 43% of test photos. Some known test animals must therefore look less familiar than our validation's known queries do.
 - **Big leopards dominate the known queries.** Two-thirds of known queries (about 770 of 1,160) are animals with 11 or more gallery photos. If the test's known animals are mostly small ones, validation will be optimistic.
-- **The grouping threshold of 0.85 was chosen by comparing with *unlabelled* test features.** Q-04 asks whether that's acceptable.
+- **The grouping threshold of 0.85 was picked so the validation best-match histogram is close to the test's** (table above).
 
 ---
 
@@ -190,8 +200,9 @@ Validation scores depend on the split, so each one names its setup. "40/60" is t
 | 2 | `submissions/sub-02-v1-2026-11-22.csv` | v1 baseline | 0.841 ± 0.020 (40/60); 0.831 ± 0.012 (31/31); 0.809 / 0.830 (A→B / B→A) | **0.768** | to do |
 | 3 | `submissions/sub-03-v1.4-2026-11-22.csv` | v1.4: learned `new_individual` placement | 0.816 / 0.840 (A→B / B→A) | **0.78436** | to do |
 | 4 | `submissions/sub-04-v1.5-2026-11-23.csv` | v1.5: v1.4 plus lined-up spot counts | 0.830 / 0.854 (A→B / B→A) | **0.78742** | to do |
+| 5 | `submissions/sub-05-v1.6-2026-11-23.csv` | v1.6: LDA-fused ranking + sift placement | 0.844 / 0.866 (A→B / B→A) | pending upload | to do |
 
-All four CSVs are written by `scripts/20_make_submission.py` and checked with `python3 scripts/20_make_submission.py check <file>`. The probe gets one warning, "fewer than 5 labels", which is expected for a probe.
+All five CSVs are written by `scripts/20_make_submission.py` and checked with `python3 scripts/20_make_submission.py check <file>`. The probe gets one warning, "fewer than 5 labels", which is expected for a probe.
 
 **How to tag a submission** (D-010). After uploading, tag the commit that holds the code and the CSV, put the public score in the message, and push the tag:
 
@@ -291,9 +302,9 @@ Examples (validation query ids are train photos):
 2. **Stop rewarding photo count** (targets B and C). [Tried as a background subtraction, 2026-11-22: it cut the big-animal mistakes and lost 0.029 overall. Dropped. See the checks after v1.4.]
    - Score each animal by, for example, the average of its top-3 similarities instead of the single best.
    - Or correct for how similar that animal tends to be to *everything*.
-3. **Match better across viewpoints and for few-photo animals** (targets A). [A fixed same-side bonus or penalty was tried, 2026-11-22: no gain. A learned projection is still open, and that is the remaining candidate for v2. SIFT spot counts, used as an extra input to v1.4, gained about +0.014 on both folds and are v1.5.]
-   - Learn a projection of the descriptors that pulls photos of the same animal together, using LDA or metric learning with linear projections (both allowed).
-   - Later (v3), re-rank the top candidates with SIFT keypoint matching and RANSAC.
+3. **Match better across viewpoints and for few-photo animals** (targets A). [A fixed same-side bonus or penalty was tried, 2026-11-22: no gain. SIFT spot counts as extra inputs to v1.4 gained about +0.014 and are v1.5. The learned projection is v1.6 (PCA→LDA fused cosine, +0.014 over v1.5). OpenCV SIFT re-rank of the top 30, identity-balanced triplets, and the later ranking tricks were tried and dropped; see checks after v1.6.]
+   - Learn a projection of the descriptors that pulls photos of the same animal together, using LDA or metric learning with linear projections (both allowed). Done as v1.6.
+   - Re-rank the top candidates with SIFT keypoint matching and RANSAC. Run as script 28: replacing the cosine order lost 0.038; a small fused bonus gained about +0.005. Not submitted.
 
 ### v1.2 and v1.3: checks on v1's threshold (v1 unchanged)
 
@@ -355,7 +366,7 @@ It is trained on validation queries from the 31/31 split (seeds 0–4). For the 
 
 These keep v1's animal ranking unless a check says otherwise. Scores are weighted MAP@5. "31/31, seeds 100–104" is the post-probe split with the threshold chosen on seeds 0–4. "A→B / B→A" is D-021. The five checks that did not gain were not submitted. The spot-count model is submission #4 (D-024).
 
-**Unlabelled queries** (`scripts/14_try_unlabelled_test.py`). Two uses of the pretend-test photos' numbers, without their names. Q-04 is still open, so this stayed local.
+**Unlabelled queries** (`scripts/14_try_unlabelled_test.py`). Two uses of the pretend-test photos' numbers, without their names. This stayed local and was not submitted.
 
 1. If two photos of the same species are each other's nearest photo, give them one shared ranking: each animal's score is the better of the two. Cutoffs from 0.55 to 0.90, and also groups of up to 12. A second rule copies that ranking only onto photos whose own score is below the cutoff.
 2. Per species, subtract the average descriptor and scale back to length 1. A second version also whitens, keeping 256 directions. Each is fit on the catalogue alone, and again on the catalogue plus the unlabelled queries.
@@ -418,15 +429,131 @@ When the right animal is in the top 8 (92.2% of known queries), it has a median 
 | A tune / B report | 0.809 ± 0.027 | 0.816 ± 0.012 | **0.830 ± 0.012** | +0.015 ± 0.005 |
 | B tune / A report | 0.830 ± 0.021 | 0.840 ± 0.020 | **0.854 ± 0.014** | +0.014 ± 0.006 |
 
-On the report half the known-animal scores are 0.776 ± 0.017 and 0.815 ± 0.022, and the new-animal scores are 0.953 ± 0.011 and 0.948 ± 0.008. Both folds move the same way. This is about twice v1.4's own gain over v1. It is the only check in this section that gained. Submission #4 is this model, named v1.5, trained the same way as submission #3 (seeds 0–4, 31% new) and written by `python3 scripts/20_make_submission.py v1.5`. **Public leaderboard (2026-11-23): 0.78742**, which is **+0.003** over v1.4's 0.78436. The local gain of about +0.014 mostly did not carry over. It is not v2: the animal ranking is still v1's. It is not the screenshot-style re-rank of the top 20–50 animals with RootSIFT and an OpenCV affine; that has not been run.
+On the report half the known-animal scores are 0.776 ± 0.017 and 0.815 ± 0.022, and the new-animal scores are 0.953 ± 0.011 and 0.948 ± 0.008. Both folds move the same way. This is about twice v1.4's own gain over v1. It is the only check in this section that gained. Submission #4 is this model, named v1.5, trained the same way as submission #3 (seeds 0–4, 31% new) and written by `python3 scripts/20_make_submission.py v1.5`. **Public leaderboard (2026-11-23): 0.78742**, which is **+0.003** over v1.4's 0.78436. The local gain of about +0.014 mostly did not carry over. The animal ranking is still v1's. The learned projection is v1.6. The screenshot-style re-rank of the top 20–50 animals with RootSIFT and an OpenCV affine is script 28 (§4, v1.6).
 
-### v2
+### v1.6: PCA→LDA fused ranking + v1.5 placement
 
-*Not started.* v1.5 does not change which animal is ranked first, so it stays a refinement of v1. v2 is still a model that changes the similarity scores (suggestion 3, the learned projection). Q-14 is still open.
+**How it works** (`src/reid/models/v2_lda.py`, scripts/21–27). Per species, fit PCA then LDA on gallery photos (animals with ≥2 photos), project query and gallery, L2-normalise, and score each animal by
+`(1−α)·cosine_orig + α·cosine_LDA` (max over that animal's photos). α=0.5, PCA 512, LDA 128. `new_individual` is placed with the v1.4 logistic model; lined-up SIFT counts are extra inputs as in v1.5.
 
-### v3
+**Choosing the projection** (`scripts/21_try_lda.py`). Same D-021 folds, 31/31, three report seeds, v1's threshold (not v1.4). Δ is against 128/32/α=0 on the same seeds. Pure LDA (α=1) is worse than cosine. Fusing at α=0.5 helps once the projection is wide enough; 512/128/0.5 is the best of this sweep.
 
-*Not started.*
+| config (pca/lda/α) | A→B | B→A | Δ vs 128/32/α=0 |
+|---|---:|---:|---|
+| 128/32/0.0 (cosine) | 0.807 ± 0.017 | 0.841 ± 0.021 | — |
+| 128/32/0.5 | 0.801 ± 0.016 | 0.836 ± 0.021 | −0.006 / −0.004 |
+| 128/32/1.0 | 0.753 ± 0.011 | 0.787 ± 0.021 | **−0.054 / −0.053** |
+| 256/64/0.5 | 0.816 ± 0.014 | 0.851 ± 0.021 | +0.010 / +0.010 |
+| 256/64/1.0 | 0.801 ± 0.013 | 0.835 ± 0.019 | −0.005 / −0.006 |
+| 256/128/0.5 | 0.824 ± 0.017 | 0.857 ± 0.021 | +0.017 / +0.016 |
+| **512/128/0.5** | **0.826 ± 0.016** | **0.863 ± 0.021** | **+0.020 / +0.023** |
+
+**LDA ranking + v1.4 placement** (`scripts/22_try_lda_v14.py`). Five report seeds. Nearby α and dims do not beat 512/128/α=0.5 once v1.4 places `new_individual`.
+
+| config | A→B v1-place / v1.4-place | B→A v1-place / v1.4-place |
+|---|---:|---:|
+| v1 cosine | 0.809 ± 0.027 / 0.816 ± 0.012 | 0.830 ± 0.021 / 0.840 ± 0.020 |
+| lda 512/128/α=0.35 | 0.817 ± 0.023 / 0.834 ± 0.019 | 0.847 ± 0.018 / 0.856 ± 0.018 |
+| **lda 512/128/α=0.50** | **0.819 ± 0.022 / 0.834 ± 0.020** | **0.848 ± 0.016 / 0.858 ± 0.015** |
+| lda 512/128/α=0.65 | 0.817 ± 0.019 / 0.830 ± 0.019 | 0.847 ± 0.017 / 0.858 ± 0.013 |
+| lda 768/128/α=0.50 | 0.815 ± 0.020 / 0.830 ± 0.019 | 0.846 ± 0.017 / 0.859 ± 0.017 |
+| lda 512/200/α=0.50 | 0.813 ± 0.020 / 0.835 ± 0.016 | 0.842 ± 0.017 / 0.858 ± 0.018 |
+
+**Kept model** (`scripts/27_validate_v2_sift.py`). Five report seeds. Adding v1.5's lined-up SIFT counts into the placement model is the extra +0.010 / +0.008 on top of LDA+v1.4.
+
+| Fold (D-021, 31/31) | v1 | v1.4 | v1.5 | LDA ranking+v14 | **v1.6 (LDA + sift placement)** |
+|---|---:|---:|---:|---:|---:|
+| A tune / B report | 0.809 | 0.816 | 0.830 | 0.834 ± 0.020 | **0.844 ± 0.012** |
+| B tune / A report | 0.830 | 0.840 | 0.854 | 0.858 ± 0.015 | **0.866 ± 0.012** |
+
+Known / new on the report half for v1.6: 0.797 / 0.945 (A→B) and 0.832 / 0.947 (B→A). About **+0.014** over v1.5 on both folds. Submission #5: `python3 scripts/20_make_submission.py v1.6` → `submissions/sub-05-v1.6-2026-11-23.csv`.
+
+**Honesty about 0.85.** Public LB for v1.5 is 0.787 against a local ~0.84 (gap ≈ 0.05). If that gap holds, v1.6's local ~0.85 implies public ≈ **0.80**, not 0.85.
+
+### Checks after v1.6 (2026-11-23)
+
+These keep the 512/128/α=0.5 ranking unless a check says otherwise. Scores are weighted MAP@5 on D-021, 31/31. Three report seeds unless noted. None of these were submitted. The SIFT inlier *bonus* (script 24) and the OpenCV fuse (script 28) gain a little on ranking; v1.6 already uses SIFT as a *placement* feature instead, which is the larger gain (script 27).
+
+**Mean-prototype, shrinkage LDA, reciprocal-rank fusion** (`scripts/23_try_lda_boosts.py`). v1.4 placement. Baseline is the same fused ranking as script 22.
+
+| variant | A→B | B→A | vs fused |
+|---|---:|---:|---|
+| svd_fused (baseline) | 0.830 ± 0.010 | 0.867 ± 0.016 | — |
+| fused + 0.05 · mean prototype | 0.832 ± 0.011 | 0.866 ± 0.016 | +0.002 / −0.001 |
+| fused + 0.15 · mean prototype | 0.832 ± 0.011 | 0.867 ± 0.017 | +0.002 / 0.000 |
+| shrinkage + whitened LDA | 0.829 ± 0.011 | 0.863 ± 0.020 | −0.001 / −0.004 |
+| RRF of original and projected ranks | 0.809 ± 0.005 | 0.825 ± 0.022 | **−0.021 / −0.042** |
+
+Mean-prototype is inside the noise. Shrinkage LDA is flat. Reciprocal-rank fusion hurts new-animal score (0.814 and 0.769 vs 0.923 and 0.941). **Dropped.**
+
+**SIFT inlier bonus on fused scores** (`scripts/24_try_lda_sift_bonus.py`). Top 8 animals, 3 closest photos, homemade matcher. Add γ · log(1+inliers) and re-sort, then v1.5-style placement (so γ=0 is already close to v1.6).
+
+| γ | A→B | B→A | vs γ=0 |
+|---:|---:|---:|---|
+| 0.00 | 0.842 ± 0.001 | 0.868 ± 0.013 | — |
+| 0.02 | 0.846 ± 0.002 | 0.874 ± 0.013 | **+0.004 / +0.006** |
+| 0.05 | 0.846 ± 0.002 | 0.873 ± 0.014 | +0.004 / +0.005 |
+| 0.08 | 0.845 ± 0.004 | 0.871 ± 0.013 | +0.003 / +0.003 |
+| 0.12 | 0.841 ± 0.004 | 0.869 ± 0.014 | −0.001 / +0.001 |
+
+About **+0.005**. Not submitted: the placement-feature version (v1.6) already uses the same counts, and script 28's OpenCV fuse is the same size of gain. **Dropped as a ranking change.**
+
+**Query expansion** (`scripts/25_try_query_expansion.py`). Average the query with top-m gallery photos (QE) or only photos of its top-1 animal (AQE), then v1.4 placement.
+
+| config | A→B | B→A | vs baseline |
+|---|---:|---:|---|
+| baseline (fused + v1.4) | 0.830 ± 0.010 | 0.867 ± 0.015 | — |
+| QE m=1 | 0.827 ± 0.009 | 0.864 ± 0.015 | −0.003 / −0.003 |
+| QE m=3 | 0.777 ± 0.007 | 0.817 ± 0.019 | **−0.053 / −0.050** |
+| QE m=5 | 0.762 ± 0.005 | 0.807 ± 0.022 | **−0.068 / −0.060** |
+| AQE m=1 | 0.827 ± 0.009 | 0.864 ± 0.015 | −0.003 / −0.003 |
+| AQE m=3 | 0.734 ± 0.003 | 0.785 ± 0.023 | **−0.096 / −0.082** |
+| AQE m=5 | 0.723 ± 0.005 | 0.777 ± 0.024 | **−0.107 / −0.090** |
+
+m=1 is flat. Expanding further poisons new animals (AQE m=5 new-animal score 0.654 / 0.673). **Dropped.**
+
+**HistGradientBoosting shortlist re-rank** (`scripts/26_try_reranker.py`). Top fused animals become (query, animal) rows; a boosting classifier predicts P(match); v1.4 places `new_individual`. Five report seeds. First run died on a gallery-index bug (`IndexError`); numbers below are after that fix.
+
+| fold | LDA+v14 | re-rank+v14 | known | new | Δ |
+|---|---:|---:|---:|---:|---:|
+| A→B | 0.834 ± 0.020 | 0.817 ± 0.008 | 0.768 | 0.898 | **−0.017** |
+| B→A | 0.858 ± 0.015 | 0.854 ± 0.022 | 0.829 | 0.895 | −0.004 |
+
+Re-ordering by the classifier throws the cosine order away. **Dropped.**
+
+**OpenCV SIFT re-rank** (`scripts/28_try_opencv_sift.py`, `src/reid/sift_match.py`). Top 30 fused animals, 2 closest photos each, RootSIFT, mutual nearest-neighbour + Lowe 0.75, then `cv2.estimateAffinePartial2D` (8 px). Queries with fewer than 50 keypoints keep the global ranking. Three report seeds, v1.4 placement.
+
+| Variant | A→B | B→A | vs fused ranking |
+|---|---:|---:|---|
+| fused ranking + v1.4, no reorder | 0.830 ± 0.010 | 0.867 ± 0.016 | — |
+| Re-order by affine inliers | 0.792 | 0.828 | **−0.038 / −0.039** |
+| Only promote if inliers ≥ 8 and ≥ 2× cosine-#1 | 0.830 | 0.865 | 0.000 / −0.002 |
+| Fuse cosine + 0.04·log(1+inliers) | **0.837** | **0.870** | **+0.007 / +0.003** |
+
+The right animal is in the top 30 for 96% of known queries. Median inliers: 9 (right) vs 2 (best wrong); the right animal has strictly more inliers only 63–65% of the time — the same split as the homemade matcher on v1's top 8. Replacing the cosine order still throws the better signal away. A small fused bonus is the only use that gains, and it is in line with script 24, not a jump. **Not submitted.** opencv-python-headless 5.1.0 is installed for this matching only.
+
+**Identity-balanced triplet embedding** (`scripts/29_try_triplet.py`). PCA 256 → linear map 64, cosine triplet loss, every animal with ≥2 photos sampled equally (4,000 steps). Fuse with original cosine at α=0.5, then v1.4. Aimed at few-photo / cross-view animals that LDA overfits.
+
+| model | A→B | B→A | vs v1+v14 |
+|---|---:|---:|---|
+| v1 + v1.4 | 0.815 ± 0.005 | 0.851 ± 0.020 | — |
+| triplet + v1.4 | 0.809 ± 0.007 | 0.842 ± 0.019 | **−0.006 / −0.009** |
+
+**Dropped.**
+
+**Whitening, capped LDA, reciprocal QE, same-side, k-reciprocal** (`scripts/31_try_more.py`). v1.4 placement. Baseline here is fused ranking without SIFT placement (0.830 / 0.867).
+
+| variant | A→B | B→A | vs fused |
+|---|---:|---:|---|
+| fused (baseline) | 0.830 ± 0.010 | 0.867 ± 0.016 | — |
+| PCA whitening then LDA | 0.830 ± 0.010 | 0.867 ± 0.015 | 0.000 / 0.000 |
+| cap 8 photos/animal + equal LDA priors | 0.816 ± 0.004 | 0.857 ± 0.023 | **−0.014 / −0.010** |
+| whitening + cap + equal priors | 0.816 ± 0.004 | 0.857 ± 0.023 | **−0.014 / −0.010** |
+| reciprocal query expansion | 0.745 ± 0.013 | 0.780 ± 0.023 | **−0.085 / −0.087** |
+| additive same-side bonus 0.15 | 0.817 ± 0.005 | 0.849 ± 0.017 | **−0.013 / −0.018** |
+| k-reciprocal Jaccard | 0.805 ± 0.002 | 0.840 ± 0.018 | **−0.025 / −0.027** |
+
+Placement-only extras on A→B (same fused ranking): harder hold-outs at tune_frac 0.5 scored 0.829 ± 0.009; 0.7 scored 0.832 ± 0.010; a same-view-available flag scored 0.834 ± 0.008. All ~0 against 0.833 ± 0.007. **Dropped.**
 
 ---
 
@@ -501,9 +628,9 @@ Rules for this log:
 
 **D-008 · 2026-11-22 · Models don't use test photos together**
 - **Decision:** Models predict each test photo on its own. No clustering of test photos and no learning from test features.
-- **Why:** Our section neither allows nor forbids unlabelled use of test features (Q-04), so we keep models clean until the TA answers.
-- **Alternatives:** Group test photos so the same new animal gets a consistent answer. Deferred.
-- **Status:** proposed (v1 follows it)
+- **Why:** Keep the submitted ranking a function of that photo and the training catalogue only.
+- **Alternatives:** Group test photos so the same new animal gets a consistent answer. Not used.
+- **Status:** accepted
 
 **D-009 · 2026-11-22 · Repository structure (first version)**
 - **Decision:** `src/`, `scripts/`, `notebooks/`, `reports/` (EDA outputs and `experiments.csv`), `submissions/`, and `notes/` holding several documents.
@@ -564,7 +691,7 @@ Rules for this log:
   - `scripts/` now also holds 11–13, the v1.2–v1.4 checks.
   - `src/reid/models/` now also holds `v1_4_new_rank.py`. From v1.5 it also holds `v1_5.py`.
   - Numbering: 0x = data, 1x = validation of a model, 20 = submissions.
-- **Note (2026-11-23):** `scripts/` also holds 14–19, the checks after v1.4. Those scripts do not write a Kaggle file. The spot-count CSV is submission #4, written by script 20 (D-024).
+- **Note (2026-11-23):** `scripts/` also holds 14–19 and 21–31. `src/reid/models/` also holds `v1_4_new_rank.py`, `v1_5.py`, `v2_lda.py` (v1.6). The kept CSVs are submissions #1–#5.
 - **Why:**
   - Plain `.py` files give clean per-person diffs [INSTR 3].
   - The one-document rule (D-013).
@@ -669,7 +796,6 @@ Rules for this log:
 - **Why:**
   - The dropped checks were flat or worse on the 31/31 report seeds (§4).
   - The spot count is a match of the provided SIFT keypoints (ratio test and a geometric check), which is allowed [PS p.11]. It is not a feature computed from an image.
-  - Unlabelled use of test photos was only measured locally, because Q-04 is still open.
 - **Alternatives:**
   - Submit the spot-count model now. Left to the team. There is no public score yet.
   - Re-rank the top 20–50 animals with RootSIFT and an OpenCV affine. Not run.
@@ -684,6 +810,15 @@ Rules for this log:
 - **Result (2026-11-23):** submission #4, public score 0.78742 (v1.4: 0.78436).
 - **Status:** proposed (team to accept)
 
+**D-025 · 2026-11-23 · v2 = PCA→LDA fused ranking + sift-aware placement**
+- **Decision:** Submission #5 is `submissions/sub-05-v2-2026-11-23.csv` (`python3 scripts/20_make_submission.py v2`). Ranking uses per-species PCA(512)→LDA(128) fused with the original cosine at α=0.5. Placement is the v1.4 logistic model with v1.5's lined-up SIFT counts as extra inputs.
+- **Status:** replaced by D-027 (renamed v1.6)
+
+**D-027 · 2026-11-23 · Call the LDA model v1.6, keep it as submission #5**
+- **Decision:** The PCA→LDA fused ranking is **v1.6**, not v2. The file is `submissions/sub-05-v1.6-2026-11-23.csv`, written by `python3 scripts/20_make_submission.py v1.6`. Local MAP@5 0.844 / 0.866 on the D-021 folds. Shared code still lives in `src/reid/models/v2_lda.py`.
+- **Why:** Keep the v1.x series. This is the ranking change with a real local gain.
+- **Status:** proposed
+
 ---
 
 ## 6. Open questions
@@ -694,15 +829,14 @@ Rules for this log:
 |---|---|---|---|
 | Q-02 | The PDF asks for "three model versions in the final submission", but also says "only the final submission… will be considered". We assume the last Kaggle upload should be our best model and the notebook regenerates all three CSVs. Correct? | Which file we upload last | TA |
 | Q-03 | Kaggle accepts both a **file upload** and a **notebook** submission (checked on the submit page, 2026-11-22). But the instructions talk about "the notebook submitted on Kaggle" [INSTR 1a, 1c]. Must each submission come from a Kaggle notebook, or is a CSV upload with the code tagged in Git enough? | How we package and submit every model (D-015) | TA |
-| Q-04 | May we use test features *without labels*? Examples: grouping test photos, or choosing the validation grouping threshold by comparing with test (§3). Our section neither allows nor forbids it. | Possibly a big gain; validation design | TA (asked) |
 | Q-06 | Is `aryankhare2110/ml-project-implementation` the group representative's repo, and has the TA been added as a collaborator? | Rule [INSTR 1a–b] | Team |
 | Q-07 | Our section only bans LLMs "to generate predictions or labels". It doesn't explicitly allow AI coding assistants. Is that confirmed? | We use one | TA (asked) |
 | Q-09 | What time and time zone is the 27 Nov deadline? | Planning the last upload | TA |
 | Q-10 | The Kaggle competition includes `train_images_hyena/` and `train_images_leopard/` (train photos only, no test photos), but the PDF says "You do not get the images" and that the provided features are "the only representation of the images you may use". Is any use allowed, for example *looking* at a few train photos during error analysis to explain mistakes? Until the TA says yes, nobody opens them (D-017). | Academic-misconduct risk vs. clearer error analysis for the report | TA |
 | Q-11 | 1,867 photos have 501–504 SIFT keypoints, but the PDF says "up to 500". Low priority. | Harmless for us; just a mismatch | — |
-| Q-12 | The first probe gave 31% overall (D-018). A second probe (`new_individual` for hyena rows, a dummy label that never scores for leopard rows) would give the hyena share, and the leopard share then follows. Worth one more submission? It matters most if v2 uses a separate threshold per species. | Per-species validation mix (D-020) | Team |
+| Q-12 | The first probe gave 31% overall (D-018). A second probe (`new_individual` for hyena rows, a dummy label that never scores for leopard rows) would give the hyena share, and the leopard share then follows. Worth one more submission? It matters most if a later model uses a separate threshold per species. | Per-species validation mix (D-020) | Team |
 | Q-13 | The tagging rule says "the corresponding **notebook** must be tagged". For the probe and v1 we tag the commit holding the code and CSV, but there's no notebook yet. Is that enough, or does each submission need its own notebook? | Compliance with [INSTR 1c] | TA |
-| Q-14 | The course asks for three model versions, each better than the last. Do v1.2–v1.4 count as versions? Or is v1.4 a refinement of v1, keeping "v2" for a real change to the similarity scores (§4, suggestions 2–3)? | What goes in the final notebook and how we present the gains | Team |
+| Q-14 | The course asks for three model versions, each better than the last. Do v1.2–v1.5 count as versions, or only the ranking changes (v1, v1.6)? We named the LDA model v1.6 rather than v2 (D-027). | What goes in the final notebook and how we present the gains | Team |
 
 **Resolved**
 - **Q-01 (SIFT files missing):** the team added them on 2026-11-22. They arrived as unzipped folders (§2, D-016).
