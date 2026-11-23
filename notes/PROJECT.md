@@ -12,7 +12,13 @@ This is the team's single project document. Findings, results and decisions go i
 | `scripts/11_validate_v1_2.py` | v1.2: how v1's score and threshold depend on the new-animal share |
 | `scripts/12_validate_v1_3.py` | v1.3: threshold check with tuning and reporting on different animals |
 | `scripts/13_validate_v1_4.py` | v1.4: learned `new_individual` placement vs v1 |
-| `scripts/20_make_submission.py` | writes and checks the submission CSVs (probe, v1, v1.4) |
+| `scripts/14_try_unlabelled_test.py` | dropped: group unlabelled queries, or remove a typical photo |
+| `scripts/15_try_pseudo_ids.py` | dropped: temporary names for unmatched photos |
+| `scripts/16_try_sift.py` | SIFT spot matching as a re-rank or a bonus on v1 |
+| `scripts/17_try_background.py` | dropped: subtract how well an animal matches strangers |
+| `scripts/18_try_viewpoint.py` | dropped: bonus or penalty for the same viewpoint |
+| `scripts/19_try_sift_v14.py` | v1.4 plus lined-up spot counts, on the two animal folds |
+| `scripts/20_make_submission.py` | writes and checks the submission CSVs (probe, v1, v1.4, v1.5) |
 
 Shared code lives in `src/reid/`.
 
@@ -183,8 +189,9 @@ Validation scores depend on the split, so each one names its setup. "40/60" is t
 | 1 | `submissions/sub-01-v0-2026-11-22.csv` | probe: `new_individual` for every photo (copy of `sample_submission.csv`) | 0.513 (40/60); equals the assumed new share | **0.31113** | to do |
 | 2 | `submissions/sub-02-v1-2026-11-22.csv` | v1 baseline | 0.841 ± 0.020 (40/60); 0.831 ± 0.012 (31/31); 0.809 / 0.830 (A→B / B→A) | **0.768** | to do |
 | 3 | `submissions/sub-03-v1.4-2026-11-22.csv` | v1.4: learned `new_individual` placement | 0.816 / 0.840 (A→B / B→A) | **0.78436** | to do |
+| 4 | `submissions/sub-04-v1.5-2026-11-23.csv` | v1.5: v1.4 plus lined-up spot counts | 0.830 / 0.854 (A→B / B→A) | **0.78742** | to do |
 
-All three CSVs pass the checker (`python3 scripts/20_make_submission.py check <file>`). The probe gets one warning, "fewer than 5 labels", which is expected for a probe.
+All four CSVs are written by `scripts/20_make_submission.py` and checked with `python3 scripts/20_make_submission.py check <file>`. The probe gets one warning, "fewer than 5 labels", which is expected for a probe.
 
 **How to tag a submission** (D-010). After uploading, tag the commit that holds the code and the CSV, put the public score in the message, and push the tag:
 
@@ -193,7 +200,7 @@ git tag -a sub-NN-vX-YYYY-MM-DD -m "Kaggle submission #NN, YYYY-MM-DD: <model>. 
 git push origin sub-NN-vX-YYYY-MM-DD
 ```
 
-If you upload on a different day from the one in the file name, rename the file so both use the upload date. **Still to do:** tag #1 (`sub-01-v0-2026-11-22`), #2 (`sub-02-v1-2026-11-22`) and #3 (`sub-03-v1.4-2026-11-22`).
+If you upload on a different day from the one in the file name, rename the file so both use the upload date. **Still to do:** tag #1 (`sub-01-v0-2026-11-22`), #2 (`sub-02-v1-2026-11-22`), #3 (`sub-03-v1.4-2026-11-22`) and, after it is uploaded, #4 (`sub-04-v1.5-2026-11-23`).
 
 **What the probe tells us.** With `new_individual` first everywhere, a photo scores 1 if its animal is new and 0 otherwise. So the public score *is* the share of new animals among the public 30% of test photos (about 840 photos, ±0.035 at 95% confidence). It's one combined number for both species (see Q-12). **Result: 0.31113, so about 31% of test photos are new animals** (§2).
 
@@ -281,10 +288,10 @@ Examples (validation query ids are train photos):
 1. **Place `new_individual` more cleverly** (targets A + B, 90% of lost points). [Per-species thresholds tested in v1.2/v1.3: no reliable gain. The probability idea was built as v1.4.]
    - Use a separate threshold per species. Tuning already shows 0.495 for hyena and 0.580 for leopard.
    - Better, estimate a probability that the photo shows a new animal and put `new_individual` at whichever rank (1–5) gives the highest expected score. Inputs could be the best similarity, the gap between the 1st and 2nd animal, the top animal's photo count, species and viewpoint, combined with logistic regression trained on validation splits. This also delivers the D-007 note (flexible placement).
-2. **Stop rewarding photo count** (targets B and C).
+2. **Stop rewarding photo count** (targets B and C). [Tried as a background subtraction, 2026-11-22: it cut the big-animal mistakes and lost 0.029 overall. Dropped. See the checks after v1.4.]
    - Score each animal by, for example, the average of its top-3 similarities instead of the single best.
    - Or correct for how similar that animal tends to be to *everything*.
-3. **Match better across viewpoints and for few-photo animals** (targets A).
+3. **Match better across viewpoints and for few-photo animals** (targets A). [A fixed same-side bonus or penalty was tried, 2026-11-22: no gain. A learned projection is still open, and that is the remaining candidate for v2. SIFT spot counts, used as an extra input to v1.4, gained about +0.014 on both folds and are v1.5.]
    - Learn a projection of the descriptors that pulls photos of the same animal together, using LDA or metric learning with linear projections (both allowed).
    - Later (v3), re-rank the top candidates with SIFT keypoint matching and RANSAC.
 
@@ -344,9 +351,78 @@ It is trained on validation queries from the 31/31 split (seeds 0–4). For the 
 - **Public leaderboard (2026-11-22): 0.78436**, which is **+0.016** over v1's 0.768. That's in line with the local gain, so the placement model carries over to the test. The gap to the local score (about 0.83) remains.
 - Mistakes A + B (deciding new vs known) were 90% of v1's lost points, yet placing `new_individual` smartly recovers only about 0.01. **The similarity scores themselves don't separate new animals from known ones well.** So the next real gain has to come from better scores (suggestions 2 and 3 above), not from more work on placement.
 
+### Checks after v1.4 (2026-11-22)
+
+These keep v1's animal ranking unless a check says otherwise. Scores are weighted MAP@5. "31/31, seeds 100–104" is the post-probe split with the threshold chosen on seeds 0–4. "A→B / B→A" is D-021. The five checks that did not gain were not submitted. The spot-count model is submission #4 (D-024).
+
+**Unlabelled queries** (`scripts/14_try_unlabelled_test.py`). Two uses of the pretend-test photos' numbers, without their names. Q-04 is still open, so this stayed local.
+
+1. If two photos of the same species are each other's nearest photo, give them one shared ranking: each animal's score is the better of the two. Cutoffs from 0.55 to 0.90, and also groups of up to 12. A second rule copies that ranking only onto photos whose own score is below the cutoff.
+2. Per species, subtract the average descriptor and scale back to length 1. A second version also whitens, keeping 256 directions. Each is fit on the catalogue alone, and again on the catalogue plus the unlabelled queries.
+
+| Model | MAP@5 (31/31, seeds 100–104) | Against retuned v1 (0.836) |
+|---|---:|---:|
+| v1, cutoff 0.525 | 0.831 ± 0.012 | — |
+| v1, cutoff retuned to 0.495 | 0.836 ± 0.013 | — |
+| Best shared ranking (mutual pair, similarity ≥ 0.85) | 0.835 | 0.000 ± 0.000 |
+| Average removed, catalogue only | 0.834 ± 0.013 | −0.002 ± 0.001 |
+| Average removed, catalogue + queries | 0.835 ± 0.013 | −0.001 ± 0.001 |
+| Whitening, catalogue only | 0.834 ± 0.011 | −0.002 ± 0.003 |
+| Whitening, catalogue + queries | 0.840 ± 0.013 | +0.005 ± 0.006 |
+
+The pairs really are the same animal (about 99% at a cutoff of 0.85, and 98.5% at 0.55). Their best catalogue scores already agree: the gap averages 0.02 to 0.04, and only about 3% of pairs have one photo above 0.525 and the other below. Validation is the friendlier set: 16.3% of its queries have a mutual partner at 0.85, against 8.5% of real test photos. On the real test the chosen rule makes 118 pairs and would change 131 of 2,791 rows at the same cutoff. There is no score for that. **Dropped.** The whitening gain is inside the noise.
+
+**Temporary names** (`scripts/15_try_pseudo_ids.py`). A photo that misses the catalogue is stored as `unlab001`, `unlab002`, and so on. Later photos are compared with the catalogue and with those temporary animals. Photos are walked most-confident first. A temporary name is written as `new_individual`, because that is the only legal label outside the catalogue. "Grow" means a photo assigned to a real animal is stored with that animal, so a later photo can match the new view.
+
+| Rule | MAP@5 | Against v1 at the same cutoff | Rows changed | Groups that are one animal |
+|---|---:|---:|---:|---:|
+| Catalogue wins, no grow | 0.836 ± 0.013 | 0.000 ± 0.000 | 0% | 95% |
+| Closest score wins, no grow | 0.836 ± 0.013 | 0.000 ± 0.000 | 0% | 95% |
+| Catalogue wins, grow | 0.816 ± 0.020 | −0.015 ± 0.009 | 8.6% | 98% |
+| Closest score wins, grow | 0.819 ± 0.020 | −0.012 ± 0.008 | 7.7% | 98% |
+
+Without growing the catalogue, both photos in a group were already going to be `new_individual`, so the submitted row does not change. Growing the catalogue lets strangers stick to the wrong animal. **Dropped.**
+
+**Background correction** (`scripts/17_try_background.py`). v1 scores an animal by its closest catalogue photo, so an animal with hundreds of photos gets many chances at an accidental match. Here the score is that closeness minus how close the animal usually is to catalogue photos of *other* animals. The background is the mean, the median, the 75th percentile, or the 90th percentile of those stranger matches. A z-score was tried as well.
+
+| Background | MAP@5 | Against retuned v1 (0.835) | Wrong top name is a 51+ photo animal |
+|---|---:|---:|---:|
+| v1 at 0.525 | 0.831 ± 0.012 | — | 36.7% |
+| Mean | 0.807 ± 0.012 | −0.029 ± 0.009 | 8.9% |
+| Median | 0.809 ± 0.011 | −0.026 ± 0.009 | 9.4% |
+| 75th percentile | 0.801 ± 0.014 | −0.034 ± 0.010 | 8.5% |
+| 90th percentile | 0.786 ± 0.015 | −0.049 ± 0.011 | 7.9% |
+
+The correction does what it was meant to do: big animals stop winning by accident, and known animals with 1–2 catalogue photos go from 0.305 to 0.358. Animals with 11 or more photos fall from 0.854 to 0.789. Those animals are often the right answer, because they really do account for a large share of the photos. **Dropped.**
+
+**Same side versus other side** (`scripts/18_try_viewpoint.py`). Each animal gets two scores: its closest catalogue photo, and its closest catalogue photo of the query's viewpoint. A penalty discounts the other-side score. A bonus adds a fixed amount when the winning photo is the same side. The amount and the cutoff are both tuned.
+
+On this split, 91.8% of known queries have the query's viewpoint somewhere in the catalogue. v1 scores those 0.828, and the other 8.2% score 0.302. That repeats the gap in §4, v1 (0.825 against 0.315).
+
+Every amount from 0.01 to 0.15 is flat or worse. The best on the tuning seeds is a penalty of 0.03, which scores **0.833 ± 0.013** on the report seeds, **−0.003 ± 0.002** against retuned v1 (0.835). Discounting the other side hurts the photos that have no same-side catalogue photo, and it does not lift the same-side photos enough to pay for that. **Dropped.** A learned projection is still open (suggestion 3).
+
+**SIFT spots as a re-rank or a flat bonus** (`scripts/16_try_sift.py`). For each of v1's top 8 animals, match the query's SIFT spots to that animal's single closest catalogue photo. A spot pair counts only if it passes Lowe's ratio test (0.75) and lines up under a shift, rotation and scale (40 RANSAC draws, 12 pixels). This is allowed: nearest-neighbour matching, the ratio test, and geometric verification of the provided keypoints [PS p.11]. No new feature is computed from an image.
+
+| Use of the spot count | MAP@5 | Change |
+|---|---:|---:|
+| v1 at 0.525 | 0.831 ± 0.012 | — |
+| Re-order the 8 animals by lined-up spots; keep v1's new-vs-known decision | 0.771 ± 0.012 | −0.060 ± 0.002 |
+| Add a tuned bonus onto the cosine, then retune the cutoff | 0.846 ± 0.012 | +0.011 ± 0.002 against retuned v1 (0.835) |
+
+When the right animal is in the top 8 (92.2% of known queries), it has a median of 9 lined-up spots and the best wrong animal has 2. The right animal has strictly more lined-up spots 63.6% of the time. Replacing the cosine order throws that signal away and loses 0.06. A flat bonus keeps the cosine order and gains about 0.01. The next check asks v1.4 to use the count instead of a hand-set bonus.
+
+**v1.5: v1.4 plus lined-up spot counts** (`scripts/19_try_sift_v14.py`, `src/reid/models/v1_5.py`). v1's ranking is unchanged. For each of its top 4 animals, match the query against that animal's 3 closest catalogue photos and keep the best lined-up count. v1.4's logistic regression gets `log(1 + count)` for those four animals, and the gap between the first and the second, on top of the inputs in D-022. Trained on one half of the animals and scored on the other (D-021).
+
+| Fold | v1 | v1.4 | v1.4 + spots | Spots against v1.4 |
+|---|---:|---:|---:|---:|
+| A tune / B report | 0.809 ± 0.027 | 0.816 ± 0.012 | **0.830 ± 0.012** | +0.015 ± 0.005 |
+| B tune / A report | 0.830 ± 0.021 | 0.840 ± 0.020 | **0.854 ± 0.014** | +0.014 ± 0.006 |
+
+On the report half the known-animal scores are 0.776 ± 0.017 and 0.815 ± 0.022, and the new-animal scores are 0.953 ± 0.011 and 0.948 ± 0.008. Both folds move the same way. This is about twice v1.4's own gain over v1. It is the only check in this section that gained. Submission #4 is this model, named v1.5, trained the same way as submission #3 (seeds 0–4, 31% new) and written by `python3 scripts/20_make_submission.py v1.5`. **Public leaderboard (2026-11-23): 0.78742**, which is **+0.003** over v1.4's 0.78436. The local gain of about +0.014 mostly did not carry over. It is not v2: the animal ranking is still v1's. It is not the screenshot-style re-rank of the top 20–50 animals with RootSIFT and an OpenCV affine; that has not been run.
+
 ### v2
 
-*Not started.*
+*Not started.* v1.5 does not change which animal is ranked first, so it stays a refinement of v1. v2 is still a model that changes the similarity scores (suggestion 3, the learned projection). Q-14 is still open.
 
 ### v3
 
@@ -486,8 +562,9 @@ Rules for this log:
 - **Note (2026-11-22):**
   - The `.DS_Store` step is done.
   - `scripts/` now also holds 11–13, the v1.2–v1.4 checks.
-  - `src/reid/models/` now also holds `v1_4_new_rank.py`.
+  - `src/reid/models/` now also holds `v1_4_new_rank.py`. From v1.5 it also holds `v1_5.py`.
   - Numbering: 0x = data, 1x = validation of a model, 20 = submissions.
+- **Note (2026-11-23):** `scripts/` also holds 14–19, the checks after v1.4. Those scripts do not write a Kaggle file. The spot-count CSV is submission #4, written by script 20 (D-024).
 - **Why:**
   - Plain `.py` files give clean per-person diffs [INSTR 3].
   - The one-document rule (D-013).
@@ -586,6 +663,26 @@ Rules for this log:
   - Keep v1's rank 1-or-2 rule: simpler, about 0.01 lower.
 - **Result (2026-11-22):** submission #3, public score 0.78436 (v1: 0.768).
 - **Status:** proposed (built by the team; team to accept). Whether it counts as one of the three versions is Q-14.
+
+**D-023 · 2026-11-23 · Checks after v1.4 stay local; the spot-count model is the one that gained**
+- **Decision:** Record the six checks in §4, "Checks after v1.4". Do not submit any of them yet. The only one that gained is v1.4 plus lined-up SIFT spot counts (`scripts/19_try_sift_v14.py`): about +0.014 on both D-021 folds, on top of v1.4. Grouping unlabelled queries, temporary names, background subtraction, and a fixed same-side bonus or penalty are dropped.
+- **Why:**
+  - The dropped checks were flat or worse on the 31/31 report seeds (§4).
+  - The spot count is a match of the provided SIFT keypoints (ratio test and a geometric check), which is allowed [PS p.11]. It is not a feature computed from an image.
+  - Unlabelled use of test photos was only measured locally, because Q-04 is still open.
+- **Alternatives:**
+  - Submit the spot-count model now. Left to the team. There is no public score yet.
+  - Re-rank the top 20–50 animals with RootSIFT and an OpenCV affine. Not run.
+- **Status:** replaced by D-024
+
+**D-024 · 2026-11-23 · Submit the spot-count model as submission #4**
+- **Decision:** Call the spot-count model v1.5, not v2, and upload it as submission #4. The file is `submissions/sub-04-v1.5-2026-11-23.csv`, written by `python3 scripts/20_make_submission.py v1.5`, in the same way as submissions #1–#3. Training uses the same five splits as submission #3 (seeds 0–4, 31% new). The five checks that did not gain stay dropped and are not submitted.
+- **Why:** It is the only check after v1.4 that gained, about +0.014 on both D-021 folds (§4). The animal order is still v1's, same as v1.4, so the v1.x series fits. v2 stays free for a model that changes the similarity scores (Q-14).
+- **Alternatives:**
+  - Name it v2 now. That would use up the next full version on a placement change.
+  - Re-rank the top 20–50 animals with RootSIFT and an OpenCV affine. Not run.
+- **Result (2026-11-23):** submission #4, public score 0.78742 (v1.4: 0.78436).
+- **Status:** proposed (team to accept)
 
 ---
 

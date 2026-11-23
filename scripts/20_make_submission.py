@@ -2,9 +2,10 @@
 
 Run from the repository root:
 
-    python3 scripts/20_make_submission.py probe   # submission #1: new_individual everywhere
-    python3 scripts/20_make_submission.py v1      # submission #2: v1 baseline
-    python3 scripts/20_make_submission.py v1.4    # learned new_individual rank
+    python3 scripts/20_make_submission.py probe      # submission #1: new_individual everywhere
+    python3 scripts/20_make_submission.py v1         # submission #2: v1 baseline
+    python3 scripts/20_make_submission.py v1.4       # submission #3: learned new_individual rank
+    python3 scripts/20_make_submission.py v1.5       # submission #4: v1.4 plus lined-up spot counts
     python3 scripts/20_make_submission.py check submissions/<file>.csv
 
 File names follow the git-tag convention (D-010): sub-NN-vX-YYYY-MM-DD.csv.
@@ -23,15 +24,16 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from reid.data import DATA_DIR, load_global_features, load_tables, unit_length  # noqa: E402
+from reid.data import DATA_DIR, SiftStore, load_global_features, load_tables, unit_length  # noqa: E402
 from reid.metrics import check_submission, read_submission, to_submission  # noqa: E402
-from reid.models import v1_4_new_rank, v1_knn  # noqa: E402
+from reid.models import v1_4_new_rank, v1_5, v1_knn  # noqa: E402
 from reid.validation import make_split, near_duplicate_groups  # noqa: E402
 
 SUBMISSIONS = ROOT / "submissions"
 PROBE_FILE = SUBMISSIONS / "sub-01-v0-2026-11-22.csv"
 V1_FILE = SUBMISSIONS / "sub-02-v1-2026-11-22.csv"
 V1_4_FILE = SUBMISSIONS / "sub-03-v1.4-2026-11-22.csv"
+V1_5_FILE = SUBMISSIONS / "sub-04-v1.5-2026-11-23.csv"
 NEW_SHARE = {"hyena": 0.31, "leopard": 0.31}
 TRAIN_SEEDS = [0, 1, 2, 3, 4]
 
@@ -116,9 +118,58 @@ def make_v1_4() -> Path:
     return V1_4_FILE
 
 
+def make_v1_5() -> Path:
+    """Same training splits as v1.4. Spot counts are an extra input. See D-024."""
+    SUBMISSIONS.mkdir(exist_ok=True)
+    train, test = load_tables()
+    Ztr = unit_length(load_global_features(train.id))
+    ids = train.identity.to_numpy()
+    image_ids = train.id.to_numpy()
+    species = train.species.to_numpy()
+    viewpoints = train.viewpoint.fillna("(missing)").to_numpy()
+    groups = near_duplicate_groups(ids, Ztr)
+    train_spots = SiftStore("train")
+
+    training_features = []
+    training_labels = []
+    for seed in TRAIN_SEEDS:
+        split = make_split(train, groups, seed, new_share=NEW_SHARE)
+        names, features = v1_5.features_for(
+            Ztr[split.query], species[split.query], viewpoints[split.query],
+            image_ids[split.query],
+            Ztr[split.gallery], ids[split.gallery], species[split.gallery],
+            image_ids[split.gallery],
+            train_spots, train_spots,
+        )
+        training_features.append(features)
+        training_labels.append(v1_4_new_rank.training_labels(names, split.truth))
+        print(f"v1.5: trained on seed {seed} ({len(split.query)} queries)", flush=True)
+
+    model = v1_4_new_rank.fit(
+        np.vstack(training_features), np.concatenate(training_labels)
+    )
+
+    Zte = unit_length(load_global_features(test.id))
+    names, features = v1_5.features_for(
+        Zte, test.species.to_numpy(), test.viewpoint.fillna("(missing)").to_numpy(),
+        test.id.to_numpy(),
+        Ztr, ids, species, image_ids,
+        SiftStore("test"), train_spots,
+    )
+    probabilities = v1_4_new_rank.class_probabilities(model, features)
+    guesses = v1_4_new_rank.make_predictions(names, probabilities)
+    to_submission(test.id, guesses).to_csv(V1_5_FILE, index=False)
+    rank_share = np.bincount(
+        v1_4_new_rank.choose_new_positions(probabilities) - 1, minlength=5
+    ) / len(test)
+    print("v1.5: new_individual rank shares: "
+          + ", ".join(f"{i + 1}={share:.1%}" for i, share in enumerate(rank_share)))
+    return V1_5_FILE
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["probe", "v1", "v1.4", "check"])
+    ap.add_argument("what", choices=["probe", "v1", "v1.4", "v1.5", "check"])
     ap.add_argument("path", nargs="?")
     a = ap.parse_args()
     if a.what == "check":
@@ -127,7 +178,8 @@ if __name__ == "__main__":
         path = (
             make_probe() if a.what == "probe" else
             make_v1() if a.what == "v1" else
-            make_v1_4()
+            make_v1_4() if a.what == "v1.4" else
+            make_v1_5()
         )
         ok = check(path)
     sys.exit(0 if ok else 1)

@@ -9,8 +9,9 @@ Everything we found, decided and measured is in **[notes/PROJECT.md](notes/PROJE
 From the repository root (needs numpy, pandas, scipy, scikit-learn, matplotlib):
 
 ```bash
-python3 scripts/20_make_submission.py v1      # writes the v1 CSV into submissions/
-python3 scripts/20_make_submission.py v1.4    # writes the v1.4 CSV into submissions/
+python3 scripts/20_make_submission.py v1         # writes the v1 CSV into submissions/
+python3 scripts/20_make_submission.py v1.4       # writes the v1.4 CSV into submissions/
+python3 scripts/20_make_submission.py v1.5       # writes the v1.5 CSV into submissions/
 python3 scripts/20_make_submission.py check submissions/<file>.csv   # checks a CSV before upload
 ```
 
@@ -23,5 +24,6 @@ The SIFT folders are not in git (too big). Put them in `reid_student_data_main/`
 | v0 | probe: `new_individual` for every photo | — | 0.31113 |
 | v1 | nearest-neighbour ranking + one threshold | 0.81–0.83 | 0.768 |
 | v1.4 | v1 + learned position for `new_individual` | 0.82–0.84 | 0.78436 |
+| v1.5 | v1.4 + lined-up spot counts | 0.83–0.85 | 0.78742 |
 
 Local scores assume about 31% new animals. Details and how they were measured: PROJECT.md §4.
