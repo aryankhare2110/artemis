@@ -7,6 +7,7 @@ Run from the repository root:
     python3 scripts/20_make_submission.py v1.4       # submission #3: learned new_individual rank
     python3 scripts/20_make_submission.py v1.5       # submission #4: v1.4 plus lined-up spot counts
     python3 scripts/20_make_submission.py v1.6       # submission #5: LDA-fused ranking + v1.5 placement
+    python3 scripts/20_make_submission.py v1.7       # submission #6: + MLP blend, SIFT bonus, test twins
     python3 scripts/20_make_submission.py check submissions/<file>.csv
 
 File names follow the git-tag convention (D-010): sub-NN-vX-YYYY-MM-DD.csv.
@@ -27,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from reid.data import DATA_DIR, SiftStore, load_global_features, load_tables, unit_length  # noqa: E402
 from reid.metrics import check_submission, read_submission, to_submission  # noqa: E402
-from reid.models import v1_4_new_rank, v1_5, v1_knn, v2_lda  # noqa: E402
+from reid.models import v1_4_new_rank, v1_5, v1_7, v1_knn, v2_lda  # noqa: E402
 from reid.validation import make_split, near_duplicate_groups  # noqa: E402
 
 SUBMISSIONS = ROOT / "submissions"
@@ -36,6 +37,7 @@ V1_FILE = SUBMISSIONS / "sub-02-v1-2026-11-22.csv"
 V1_4_FILE = SUBMISSIONS / "sub-03-v1.4-2026-11-22.csv"
 V1_5_FILE = SUBMISSIONS / "sub-04-v1.5-2026-11-23.csv"
 V1_6_FILE = SUBMISSIONS / "sub-05-v1.6-2026-11-23.csv"
+V1_7_FILE = SUBMISSIONS / "sub-06-v1.7-2026-11-24.csv"
 NEW_SHARE = {"hyena": 0.31, "leopard": 0.31}
 TRAIN_SEEDS = [0, 1, 2, 3, 4]
 V16_PCA, V16_LDA, V16_ALPHA = 512, 128, 0.5
@@ -278,9 +280,55 @@ def make_v1_6() -> Path:
     return V1_6_FILE
 
 
+def make_v1_7() -> Path:
+    """v1.6 ranking + MLP blend + SIFT bonus; placement with spot counts and test twins.
+
+    All model code is in src/reid/models/v1_7.py, the same code that
+    scripts/32_validate_v1_7.py validates. See D-028 and D-029.
+    """
+    SUBMISSIONS.mkdir(exist_ok=True)
+    train, test = load_tables()
+    X = v1_7.prepare_descriptors(load_global_features(train.id))
+    ids = train.identity.to_numpy()
+    image_ids = train.id.to_numpy()
+    species = train.species.to_numpy()
+    viewpoints = train.viewpoint.fillna("(missing)").to_numpy()
+    groups = near_duplicate_groups(ids, unit_length(load_global_features(train.id)))
+    train_cache = v1_5._cache_for(SiftStore("train"))
+
+    features, labels = [], []
+    for seed in v1_7.TRAIN_SEEDS:
+        split = make_split(train, groups, seed, new_share=NEW_SHARE)
+        q, g = split.query, split.gallery
+        ranker = v1_7.Ranker().fit(X[g], ids[g], species[g])
+        names, scores, inliers = ranker.rank(X[q], species[q], image_ids[q], train_cache,
+                                             image_ids[g], train_cache)
+        features.append(v1_7.placement_features(names, scores, inliers, ids[g], species[q],
+                                                viewpoints[q], X[q]))
+        labels.append(v1_4_new_rank.training_labels(names, split.truth))
+        print(f"v1.7: trained on seed {seed} ({len(q)} queries)", flush=True)
+    model = v1_7.fit_placement(np.vstack(features), np.concatenate(labels))
+
+    # The real catalogue is all of train; the query set is the whole test set.
+    Xte = v1_7.prepare_descriptors(load_global_features(test.id))
+    test_species = test.species.to_numpy()
+    ranker = v1_7.Ranker().fit(X, ids, species)
+    names, scores, inliers = ranker.rank(Xte, test_species, test.id.to_numpy(),
+                                         v1_5._cache_for(SiftStore("test")), image_ids, train_cache)
+    test_features = v1_7.placement_features(names, scores, inliers, ids, test_species,
+                                            test.viewpoint.fillna("(missing)").to_numpy(), Xte)
+    probabilities = v1_7.placement_probabilities(model, test_features)
+    guesses = v1_4_new_rank.make_predictions(names, probabilities)
+    to_submission(test.id, guesses).to_csv(V1_7_FILE, index=False)
+    rank_share = np.bincount(v1_4_new_rank.choose_new_positions(probabilities) - 1, minlength=5) / len(test)
+    print("v1.7: new_individual rank shares: "
+          + ", ".join(f"{i + 1}={share:.1%}" for i, share in enumerate(rank_share)))
+    return V1_7_FILE
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["probe", "v1", "v1.4", "v1.5", "v1.6", "check"])
+    ap.add_argument("what", choices=["probe", "v1", "v1.4", "v1.5", "v1.6", "v1.7", "check"])
     ap.add_argument("path", nargs="?")
     a = ap.parse_args()
     if a.what == "check":
@@ -292,6 +340,7 @@ if __name__ == "__main__":
             "v1.4": make_v1_4,
             "v1.5": make_v1_5,
             "v1.6": make_v1_6,
+            "v1.7": make_v1_7,
         }[a.what]()
         ok = check(path)
     sys.exit(0 if ok else 1)

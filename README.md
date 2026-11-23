@@ -13,6 +13,7 @@ python3 scripts/20_make_submission.py v1         # writes the v1 CSV into submis
 python3 scripts/20_make_submission.py v1.4       # writes the v1.4 CSV into submissions/
 python3 scripts/20_make_submission.py v1.5       # writes the v1.5 CSV into submissions/
 python3 scripts/20_make_submission.py v1.6       # writes the v1.6 CSV into submissions/
+python3 scripts/20_make_submission.py v1.7       # writes the v1.7 CSV into submissions/
 python3 scripts/20_make_submission.py check submissions/<file>.csv   # checks a CSV before upload
 ```
 
@@ -26,6 +27,7 @@ The SIFT folders are not in git (too big). Put them in `reid_student_data_main/`
 | v1 | nearest-neighbour ranking + one threshold | 0.81–0.83 | 0.768 |
 | v1.4 | v1 + learned position for `new_individual` | 0.82–0.84 | 0.78436 |
 | v1.5 | v1.4 + lined-up spot counts | 0.83–0.85 | 0.78742 |
-| v1.6 | v1.5 ranking replaced by PCA→LDA fused cosine | 0.844 / 0.866 | pending upload |
+| v1.6 | v1.5 ranking replaced by PCA→LDA fused cosine | 0.844 / 0.866 | 0.80290 |
+| v1.7 | v1.6 + MLP blend, SIFT bonus, test twins, boosted placement | 0.871 / 0.889 | 0.82790 |
 
 Local scores assume about 31% new animals and (from v1.4) the D-021 animal folds. Details: PROJECT.md §4.

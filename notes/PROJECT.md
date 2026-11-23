@@ -29,6 +29,7 @@ This is the team's single project document. Findings, results and decisions go i
 | `scripts/28_try_opencv_sift.py` | dropped: OpenCV RootSIFT affine re-rank |
 | `scripts/29_try_triplet.py` | dropped: identity-balanced triplet embedding |
 | `scripts/31_try_more.py` | dropped: whitening, capped LDA, reciprocal QE, same-side, k-reciprocal |
+| `scripts/32_validate_v1_7.py` | v1.7 against v1.6 on the D-021 folds, plus placement and SIFT variants |
 
 Shared code lives in `src/reid/`.
 
@@ -200,9 +201,10 @@ Validation scores depend on the split, so each one names its setup. "40/60" is t
 | 2 | `submissions/sub-02-v1-2026-11-22.csv` | v1 baseline | 0.841 ± 0.020 (40/60); 0.831 ± 0.012 (31/31); 0.809 / 0.830 (A→B / B→A) | **0.768** | to do |
 | 3 | `submissions/sub-03-v1.4-2026-11-22.csv` | v1.4: learned `new_individual` placement | 0.816 / 0.840 (A→B / B→A) | **0.78436** | to do |
 | 4 | `submissions/sub-04-v1.5-2026-11-23.csv` | v1.5: v1.4 plus lined-up spot counts | 0.830 / 0.854 (A→B / B→A) | **0.78742** | to do |
-| 5 | `submissions/sub-05-v1.6-2026-11-23.csv` | v1.6: LDA-fused ranking + sift placement | 0.844 / 0.866 (A→B / B→A) | pending upload | to do |
+| 5 | `submissions/sub-05-v1.6-2026-11-23.csv` | v1.6: LDA-fused ranking + sift placement | 0.844 / 0.866 (A→B / B→A) | **0.80290** | to do |
+| 6 | `submissions/sub-06-v1.7-2026-11-24.csv` | v1.7: + MLP blend, SIFT bonus, test twins, boosted placement | 0.871 / 0.889 (A→B / B→A) | **0.82790** | to do |
 
-All five CSVs are written by `scripts/20_make_submission.py` and checked with `python3 scripts/20_make_submission.py check <file>`. The probe gets one warning, "fewer than 5 labels", which is expected for a probe.
+All six CSVs are written by `scripts/20_make_submission.py` and checked with `python3 scripts/20_make_submission.py check <file>`. The probe gets one warning, "fewer than 5 labels", which is expected for a probe.
 
 **How to tag a submission** (D-010). After uploading, tag the commit that holds the code and the CSV, put the public score in the message, and push the tag:
 
@@ -211,7 +213,7 @@ git tag -a sub-NN-vX-YYYY-MM-DD -m "Kaggle submission #NN, YYYY-MM-DD: <model>. 
 git push origin sub-NN-vX-YYYY-MM-DD
 ```
 
-If you upload on a different day from the one in the file name, rename the file so both use the upload date. **Still to do:** tag #1 (`sub-01-v0-2026-11-22`), #2 (`sub-02-v1-2026-11-22`), #3 (`sub-03-v1.4-2026-11-22`) and, after it is uploaded, #4 (`sub-04-v1.5-2026-11-23`).
+If you upload on a different day from the one in the file name, rename the file so both use the upload date. **Still to do:** tag #1 (`sub-01-v0-2026-11-22`), #2 (`sub-02-v1-2026-11-22`), #3 (`sub-03-v1.4-2026-11-22`), #4 (`sub-04-v1.5-2026-11-23`), #5 (`sub-05-v1.6-2026-11-23`) and #6 (`sub-06-v1.7-2026-11-24`).
 
 **What the probe tells us.** With `new_individual` first everywhere, a photo scores 1 if its animal is new and 0 otherwise. So the public score *is* the share of new animals among the public 30% of test photos (about 840 photos, ±0.035 at 95% confidence). It's one combined number for both species (see Q-12). **Result: 0.31113, so about 31% of test photos are new animals** (§2).
 
@@ -555,6 +557,40 @@ The right animal is in the top 30 for 96% of known queries. Median inliers: 9 (r
 
 Placement-only extras on A→B (same fused ranking): harder hold-outs at tune_frac 0.5 scored 0.829 ± 0.009; 0.7 scored 0.832 ± 0.010; a same-view-available flag scored 0.834 ± 0.008. All ~0 against 0.833 ± 0.007. **Dropped.**
 
+### v1.7: MLP blend + SIFT bonus + test twins + boosted placement
+
+**How it works** (`src/reid/models/v1_7.py`, D-029). Four additions to v1.6, each measured on its own before being combined:
+1. **MLP blend (ranking).** Per species, an MLP classifier (PCA 256 → one hidden layer of 1,024 units, trained from scratch on catalogue photos) gives a probability for every animal. Each animal's score becomes 0.9 × v1.6's score + 0.1 × √(MLP probability). The MLP learns each animal from *all* its photos, while v1.6 trusts the single closest photo, so the two make different mistakes.
+2. **SIFT bonus (ranking).** For the top 8 animals, count lined-up SIFT spots against each animal's 3 closest photos and add 0.04 × log(1 + count), then re-sort.
+3. **Test twins (placement, D-028).** The placement model also sees how similar the photo is to the *other* query photos: its three closest, how many are above 0.6 and 0.7, and whether its closest twin agrees on the top animal.
+4. **Boosted placement.** `new_individual` is placed by a gradient-boosted tree model (`HistGradientBoostingClassifier`) instead of logistic regression, with the same expected-MAP@5 rule as v1.4.
+
+**Tuning the MLP blend** (one-off sweep, seeds 0–2 to choose and 100–102 to report; plain threshold placement). On top of v1.6, every MLP setting tried (512 or 1,024 hidden units, regularisation 1e-4 to 1e-2, PCA 256 or 512 or LDA input, an average of 3 MLPs) landed between 0.845 and 0.850 against v1.6's 0.843, so the setting hardly matters. Weights of 0.10–0.20 and square-root probabilities were best. On plain v1 the same blend gains more (about +0.014), because much of what it adds overlaps with LDA.
+
+**Validation** (`scripts/32_validate_v1_7.py`). D-021 folds, 31/31, five training and five report seeds, every row on the same splits; change is paired per seed.
+
+| Model | A→B | B→A | Change vs v1.6 (A→B / B→A) |
+|---|---:|---:|---:|
+| v1.6 | 0.844 ± 0.012 | 0.866 ± 0.012 | — |
+| v1.7 with logistic placement | 0.868 ± 0.006 | 0.884 ± 0.011 | +0.024 ± 0.010 / +0.018 ± 0.006 |
+| **v1.7 (boosted placement)** | **0.871 ± 0.005** | **0.889 ± 0.013** | **+0.027 ± 0.009 / +0.022 ± 0.008** |
+| v1.7 with MLP placement | 0.868 ± 0.005 | 0.882 ± 0.012 | +0.024 ± 0.009 / +0.016 ± 0.008 |
+| v1.7 with SIFT on 15 animals × 5 photos | 0.867 ± 0.005 | 0.883 ± 0.011 | +0.024 ± 0.012 / +0.017 ± 0.007 |
+
+How the gain builds up (from an earlier run of the same pieces, logistic placement):
+
+| Step | A→B | B→A |
+|---|---:|---:|
+| + MLP blend | +0.010 | +0.006 |
+| + SIFT bonus | +0.014 | +0.008 |
+| + test twins | +0.023 | +0.017 |
+
+- The gain comes from known animals: "known animal ranked 1st" goes from 82.0% / 84.9% to 84.5% / 86.6%, while new animals hold steady.
+- MLP placement and a wider SIFT check (15 animals × 5 photos) add nothing, so they are not used.
+- **Expect less on Kaggle.** The test-twin part is overstated locally: 16% of validation queries have a near-identical query twin, against 8.5% of test photos. The local-to-Kaggle gap has been about 0.05 (v1.6: 0.855 local, 0.803 public), so v1.7 should land around 0.815–0.825.
+- **Public leaderboard (2026-11-24): 0.82790**, which is **+0.025** over v1.6's 0.80290: the same size as the local gain. Compared with v1.6, the first guess changes on 9.7% of test rows, mostly `new_individual` first → an animal first (6.8%). `new_individual` goes first for 41.9% of rows (v1.6: about 46%).
+- Not tested in this run: the signed square root of the descriptor (about +0.003 on plain kNN) and 10 training splits instead of 5.
+
 ---
 
 ## 5. Decision log
@@ -630,7 +666,7 @@ Rules for this log:
 - **Decision:** Models predict each test photo on its own. No clustering of test photos and no learning from test features.
 - **Why:** Keep the submitted ranking a function of that photo and the training catalogue only.
 - **Alternatives:** Group test photos so the same new animal gets a consistent answer. Not used.
-- **Status:** accepted
+- **Status:** accepted, then **replaced by D-028** (2026-11-24)
 
 **D-009 · 2026-11-22 · Repository structure (first version)**
 - **Decision:** `src/`, `scripts/`, `notebooks/`, `reports/` (EDA outputs and `experiments.csv`), `submissions/`, and `notes/` holding several documents.
@@ -817,7 +853,28 @@ Rules for this log:
 **D-027 · 2026-11-23 · Call the LDA model v1.6, keep it as submission #5**
 - **Decision:** The PCA→LDA fused ranking is **v1.6**, not v2. The file is `submissions/sub-05-v1.6-2026-11-23.csv`, written by `python3 scripts/20_make_submission.py v1.6`. Local MAP@5 0.844 / 0.866 on the D-021 folds. Shared code still lives in `src/reid/models/v2_lda.py`.
 - **Why:** Keep the v1.x series. This is the ranking change with a real local gain.
+- **Result (2026-11-23):** submission #5, public score 0.80290 (v1.5: 0.78742).
 - **Status:** proposed
+
+**D-028 · 2026-11-24 · The new-animal decision may use similarities between test photos ("test twins")**
+- **Decision:** From v1.7, the placement model also gets, for each test photo, how similar it is to the *other test photos* (its closest three, how many are above 0.6 / 0.7, and whether its closest one agrees on the top animal). No labels, no hand-labelling, no clustering into names; the catalogue ranking itself is unchanged. Replaces D-008.
+- **Why:**
+  - A new animal has all its photos in the test set, so its photos look like each other but not like the catalogue. That is a clue the catalogue alone cannot give.
+  - The rules allow it: the "Not allowed" list (other data, new features from images, pre-trained models, deep-learning frameworks, AutoML, LLM predictions, hand-labelling, sharing between teams) does not include it, the provided features "may be transformed, combined, reduced and matched … in any way the allowed models permit", and graph clustering is an allowed model [PS p.11–12]. The problem statement itself notes that "the same new individual can appear in several test images" [PS p.9].
+  - We could not ask the TA (Q-04), so this is a team judgement, recorded here.
+- **Caution:** validation overstates the gain. 16% of validation queries have a near-identical query twin against 8.5% of real test photos (§4, checks after v1.4), so expect less on Kaggle than locally.
+- **Alternatives:** Keep D-008 (each photo on its own): safer if a strict reading applies, about 0.01 lower locally.
+- **Status:** accepted by Aryan on 2026-11-24; the rest of the team to confirm
+
+**D-029 · 2026-11-24 · v1.7 = v1.6 + MLP blend + SIFT bonus + test twins + boosted placement; submission #6**
+- **Decision:** Submission #6 is `submissions/sub-06-v1.7-2026-11-24.csv`, written by `python3 scripts/20_make_submission.py v1.7`. All model code is in `src/reid/models/v1_7.py`, the same module `scripts/32_validate_v1_7.py` validates, so the validated code is the submitted code.
+- **Why:** +0.027 / +0.022 over v1.6 on the D-021 folds, gaining on every seed in both directions (§4, v1.7). Each addition was measured on its own first.
+- **Alternatives:**
+  - logistic or MLP placement: 0.003–0.006 lower
+  - SIFT on 15 animals × 5 photos: no gain, slower
+  - v1.7 without test twins: about 0.009 lower locally, but does not depend on D-028
+- **Result (2026-11-24):** submission #6, public score 0.82790 (v1.6: 0.80290).
+- **Status:** proposed (team to accept)
 
 ---
 
@@ -840,5 +897,6 @@ Rules for this log:
 
 **Resolved**
 - **Q-01 (SIFT files missing):** the team added them on 2026-11-22. They arrived as unzipped folders (§2, D-016).
+- **Q-04 (use test features without labels):** the TA could not be asked; the team decided to allow test-photo similarities in the new-animal decision (D-028, 2026-11-24).
 - **Q-05 (tag format):** D-010 accepted.
 - **Q-08 (spend a submission on the probe):** yes, D-018.
