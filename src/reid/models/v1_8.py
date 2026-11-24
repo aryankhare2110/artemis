@@ -23,6 +23,7 @@ from ..plda import PLDA
 from . import v1_7, v2_lda
 
 TRAIN_SEEDS = list(range(10))
+PLDA_DIM = 150  # PCA dimensions before PLDA
 SIDE = {"left": "L", "frontleft": "L", "backleft": "L", "right": "R", "frontright": "R", "backright": "R"}
 CLIP = 300.0
 
@@ -45,7 +46,7 @@ def extra_features(ranker, names, query_X, query_species, query_image_ids, galle
                  + v1_7.LDA_ALPHA * cosine(query_P[qi], ranker.gallery_P[g]))
 
         # PLDA, one identity per (animal, side); an animal's score is its best side
-        model = PLDA().fit(ranker.gallery_X[g], ranker.gallery_ids[g])
+        model = PLDA(pca_dim=PLDA_DIM).fit(ranker.gallery_X[g], ranker.gallery_ids[g])
         Tq, Tg = model.transform(query_X[qi]), model.transform(ranker.gallery_X[g])
         keys = np.array([f"{a}|{s}" for a, s in zip(ranker.gallery_ids[g], side[g])])
         sub, inv = np.unique(keys, return_inverse=True)
