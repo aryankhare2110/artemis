@@ -1,4 +1,4 @@
-"""v1.9: v1.8 ranking with a small same-species query-neighbour vote.
+"""Experimental same-species query-neighbour vote for identity reranking.
 
 The vote uses only descriptor similarities and the ranker's predictions for
 other queries. It never reads query identities or labels.
