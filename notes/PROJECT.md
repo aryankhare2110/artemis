@@ -33,6 +33,9 @@ This is the team's single project document. Findings, results and decisions go i
 | `scripts/33_validate_v1_8.py` | v1.8 against v1.7 on the D-021 folds, on both rulers (0.85 and 0.72) |
 | `scripts/58_try_neighbor_rerank.py` | experiment: same-species query-neighbor vote on the saved v1.8 ranking |
 | `scripts/59_try_neighbor_rerank_check.py` | one-seed full-MAP check on 0.72 with v1.7 placement features |
+| `scripts/34_tune_v1_8.py` | v1.8 settings sweep: placement trees, filter keep fraction, PLDA size |
+| `scripts/35_validate_species_share.py` | v1.8 placement trained on 40% / 24% new (probe 2) vs 31% / 31% (D-034) |
+| `scripts/36_try_last_ideas.py` | hubness (CSLS) inputs, mixed 0.85/0.72 placement training, filtered-spot re-rank (D-035) |
 | `scripts/40_test_like_ruler.py` | test-like validation (bursts at 0.72 / 0.75): profiles, and v1.6 / v1.7 re-scored (D-030) |
 | `scripts/50_failure_breakdown.py` | which known queries fall outside the top 4, and why |
 | `scripts/51_try_keypoint_filter.py` | learned keypoint filter: exhaustive SIFT matching with and without it |
@@ -42,6 +45,7 @@ This is the team's single project document. Findings, results and decisions go i
 | `scripts/55_try_mlp_embedding.py` | MLP hidden layer as a descriptor, then kNN |
 | `scripts/56_try_plda.py` | PLDA as a ranker and as a new-vs-known score, on both rulers |
 | `scripts/57_try_vlad.py` | VLAD descriptor built from SIFT, alone and mixed into v1.6 |
+| `scripts/60_try_multishot.py` | multi-shot scoring: pooling evidence over each query's occasion |
 
 Shared code lives in `src/reid/`.
 
@@ -157,7 +161,7 @@ The largest animal is LEO0639 with 391 photos.
 2. **Only about 31% of test photos are new animals.** The probe submission (D-018) scored **0.31113** on the public leaderboard. With `new_individual` as the only guess, that score *is* the share of new animals among the public 30% of test photos (likely range 0.28–0.34).
    - Our earlier estimate from similarities was 40–60%, which was too high.
    - The likely reason is surprise 1: known animals in the test have no burst-twins in train, so their best matches are weaker and they *look* new.
-   - The probe gives one number for both species, so we don't yet know the hyena and leopard shares separately (Q-12).
+   - A second probe (D-033) split this by species: **about 40% of hyena photos and about 24% of leopard photos are new** (each ±0.04).
 3. **53% of test photos are closest to another test photo,** so test photos often come in groups of the same animal. Models still predict each test photo on its own (D-008).
 
 ![Best-match similarity](../figures/best_match_similarity.png)
@@ -244,6 +248,9 @@ Validation scores depend on the split, so each one names its setup. "40/60" is t
 | 5 | `submissions/sub-05-v1.6-2026-11-23.csv` | v1.6: LDA-fused ranking + sift placement | 0.844 / 0.866 (A→B / B→A) | **0.80290** | to do |
 | 6 | `submissions/sub-06-v1.7-2026-11-24.csv` | v1.7: + MLP blend, SIFT bonus, test twins, boosted placement | 0.871 / 0.889 (A→B / B→A) | **0.82790** | to do |
 | 7 | `submissions/sub-07-v1.8-2026-11-24.csv` | v1.8: + PLDA and filtered-spot placement inputs, 10 training splits | 0.874 / 0.891 (0.85 ruler); 0.803 / 0.842 (0.72 ruler) | **0.83486** | to do |
+| 8 | `submissions/sub-08-v0.1-2026-11-24.csv` | probe 2: `new_individual` for hyena photos, placeholder `probe_none` (never scores) for leopard photos | — | **0.17554** | to do |
+| 9 | `submissions/sub-09-v1.9-2026-11-25.csv` | v1.9: v1.8 with placement trained on 40% / 24% new (D-034) | 0.881 / 0.895 (0.85 ruler); 0.825 / 0.834 (0.72 ruler), on 40/24 splits | **0.82998** | to do |
+| 10 | `submissions/sub-10-v2.0-2026-11-25.csv` | v2.0: v1.8 + hubness inputs + filtered-spot re-rank, placement trained on 0.85 and 0.72 splits (D-035) | 0.873 / 0.887 (0.85 ruler); 0.823 / 0.842 (0.72 ruler) | **0.83815** | to do |
 
 All seven CSVs are written by `scripts/20_make_submission.py` and checked with `python3 scripts/20_make_submission.py check <file>`. The probe gets one warning, "fewer than 5 labels", which is expected for a probe.
 
@@ -681,6 +688,41 @@ How the pieces add up (same splits; from the run that chose them, change on the 
 - **Expected Kaggle score: about 0.833–0.838** (v1.7 0.828 + the 0.72-ruler gain of about +0.009), within Kaggle's ±0.01 noise.
 - **Public leaderboard (2026-11-24): 0.83486**, which is **+0.007** over v1.7's 0.82790, in line with the test-like ruler's prediction. Compared with v1.7, the first guess changes on 3.9% of test rows; `new_individual` goes first for 41.5% of rows (v1.7: 41.9%). **v1.8 is our best model.**
 
+**Settings sweep** (`scripts/34_tune_v1_8.py`, paired against v1.8). Learning rate and number of trees, tree size (7 or 31 leaves), leaf size with stronger L2, keeping 30% of keypoints instead of 50%, and PLDA with 100 or 250 dimensions all land within ±0.003 of v1.8 on both rulers, and none gains on both halves. v1.8's settings stay.
+
+### v1.9: placement trained on the measured per-species new shares
+
+**What changes** (D-034). Probe 2 (D-033) measured about **40% new hyenas and 24% new leopards** on the test, where every model since v1.4 learned from splits with 31% of each. v1.9 is v1.8 with its placement model trained on 40% / 24% splits. Nothing else changes.
+
+**Validation** (`scripts/35_validate_species_share.py`). Report splits use the measured 40% / 24% mix; D-021 folds; paired.
+
+| Placement trained on | 0.85 A→B | 0.85 B→A | 0.72 A→B | 0.72 B→A | Change 0.85 | **Change 0.72 (≈ Kaggle)** |
+|---|---:|---:|---:|---:|---:|---:|
+| 31% / 31% (v1.8) | 0.881 | 0.894 | 0.815 | 0.833 | — | — |
+| **40% / 24% (v1.9)** | 0.881 | 0.895 | **0.825** | **0.834** | +0.000 / +0.001 | **+0.010 / +0.001** |
+
+- Never negative, on either ruler or half. The gain is mostly leopards (A→B, 0.72 ruler: 0.797 → 0.816): v1.8 expected 31% new leopards and so called too many of them new.
+- The size differs between the halves (+0.010 vs +0.001), so expect about +0.003 to +0.006 on Kaggle, roughly **0.838–0.841**.
+- It uses two base rates measured on the public slice. The public and private slices are random parts of the same test set, so the shares carry over to the private 70% (within about ±0.04).
+- **Public leaderboard (2026-11-25): 0.82998**, which is **−0.005** against v1.8's 0.83486. v1.9 changes the first guess on only 3.2% of test rows (about 27 public rows), so the drop comes from those rows alone and is more telling than the usual ±0.01 between unrelated models. Likely reasons: the local check scored v1.9 on splits built with the same 40/24 mix it was trained on, which favours it by construction, and the probe's shares are only good to ±0.04. The local gain was also uneven (+0.010 / +0.001). **v1.9 is not adopted; v1.8 stays the best model.**
+
+### v2.0: hubness inputs, filtered-spot re-rank, placement trained on mixed splits
+
+**Ideas tested** (`scripts/36_try_last_ideas.py`, paired against v1.8, 31/31 splits, both rulers):
+
+| Row | Change 0.85 (A→B / B→A) | Change 0.72, ≈ Kaggle (A→B / B→A) |
+|---|---:|---:|
+| + hubness inputs (CSLS, Lample et al. 2018: how similar a photo is to everything) | +0.002 / +0.001 | +0.002 / −0.002 |
+| + placement trained on 0.85 and 0.72 splits (different-occasion known animals too) | −0.003 / −0.006 | **+0.016 / −0.005** |
+| + top 4 re-sorted with a filtered-spot bonus | +0.003 / +0.001 | +0.004 / −0.001 |
+| **all three (v2.0)** | −0.001 / −0.003 | **+0.020 / −0.001** |
+
+The local evidence is split: a large gain on one half of the animals on the test-like ruler, and a small loss on the other half and on the old ruler. The mixed training is the main driver, and the other chat saw the same pattern earlier (§3). Because the rulers disagree and the test-like one tracks Kaggle, v2.0 was uploaded as a Kaggle check (D-035).
+
+**Multi-shot scoring** (`scripts/60_try_multishot.py`). Group query photos into occasions (query-query similarity above 0.75 or 0.85) and pool each animal's score over the occasion (mean or max). On the test-like ruler, known photos in multi-photo occasions are ranked 1st about 1 point more often and new-vs-known AUC rises slightly, but MAP@5 moves by −0.001 to +0.004. Photos of one occasion mostly show the same view, so pooling adds little. Not adopted.
+
+**Public leaderboard (2026-11-25): 0.83815**, our best: **+0.003** over v1.8's 0.83486. v2.0 changes the first guess on 5.1% of test rows (an animal first → `new_individual` first 1.9%; the reverse 2.5%; a different animal 0.8%). Kaggle and the test-like ruler (+0.010 on average) both favour v2.0; the old ruler (−0.002) does not.
+
 ---
 
 ## 5. Decision log
@@ -996,6 +1038,28 @@ Rules for this log:
 - Discard the first placement comparison: it fitted and scored on the same query labels.
 - **Status:** dropped
 
+**D-033 · 2026-11-24 · Probe 2: measure the new-animal share per species**
+- **Decision:** Submission #8 (`submissions/sub-08-v0.1-2026-11-24.csv`, `python3 scripts/20_make_submission.py probe-hyena`) gives `new_individual` to every hyena photo and a placeholder label to every leopard photo. A label that is not a training identity "simply never counts as correct" [PS p.10], so leopard rows score 0 and the public score equals (new hyenas) ÷ (all public photos).
+- **Result:** public score 0.17554. Hyena new share ≈ 0.17554 ÷ 0.436 ≈ **40%**; leopard new share ≈ (0.31113 − 0.17554) ÷ 0.564 ≈ **24%**. Each is about ±0.04, because the public slice is a random 30% of test.
+- **Why:** since D-020 every model learned to place `new_individual` as if both species were 31% new. If the true shares differ, the decision is miscalibrated per species. This is estimating a base rate (prior or label-shift correction) from one aggregate number, like probe #1 (D-018). It reveals nothing about individual photos.
+- **Alternatives:** keep 31% for both (now known to be off by about ±8 points per species); guess the split from validation (the v1.2 check showed several splits fit 31% overall).
+- **Next:** retrain the placement model on 40% / 24% splits and validate on 40% / 24% report splits against v1.8 as is (`scripts/35_validate_species_share.py`).
+- **Status:** proposed (team to accept)
+
+**D-034 · 2026-11-24 · v1.9 = v1.8 with placement trained on 40% new hyenas / 24% new leopards; submission #9**
+- **Decision:** `submissions/sub-09-v1.9-2026-11-25.csv`, written by `python3 scripts/20_make_submission.py v1.9` (the v1.8 code with `MEASURED_NEW_SHARE`). Upload on 25 Nov; 24 Nov's three slots are used.
+- **Why:** Probe 2 (D-033) measured the shares. On 40/24 report splits, retraining gains +0.010 / +0.001 on the test-like ruler and +0.000 / +0.001 on the old one, never negative (§4, v1.9).
+- **Alternatives:** keep v1.8's 31% / 31% (calibrated to a share now known to be off); per-species thresholds (no reliable gain in v1.2, but those were tuned on assumed shares).
+- **Final-upload rule:** as D-031. Take whichever of v1.8 and v1.9 is better on validation, unless its public score is clearly lower (more than about 0.01).
+- **Result (2026-11-25):** public 0.82998 against v1.8's 0.83486. Because the two files differ on only about 3% of rows, a 0.005 drop is meaningful. **Replaced: v1.8 stays the final model** (D-031).
+- **Status:** proposed, then rejected by its own result (v1.8 kept)
+
+**D-035 · 2026-11-25 · v2.0 = v1.8 + hubness inputs + filtered-spot re-rank, placement trained on 0.85 and 0.72 splits; submission #10**
+- **Decision:** `submissions/sub-10-v2.0-2026-11-25.csv`, written by `python3 scripts/20_make_submission.py v2.0` from `src/reid/models/v2_0.py`. **Final upload on 27 Nov: v2.0**, with v1.8 as the fallback.
+- **Why:** Locally, the test-like ruler (which tracks Kaggle) gains +0.020 / −0.001 and the old ruler −0.001 / −0.003 (`scripts/36_try_last_ideas.py`). Since the rulers disagreed, Kaggle decided: 0.83815 against v1.8's 0.83486. The two files differ on only about 5% of rows, so the +0.003 is suggestive rather than proof, but Kaggle and the test-like ruler point the same way.
+- **Alternatives:** keep v1.8 (consistent on both rulers, 0.003 lower on Kaggle); keep only the filtered re-rank (+0.004 / −0.001 on the test-like ruler, not uploaded).
+- **Status:** proposed (team to accept)
+
 ---
 
 ## 6. Open questions
@@ -1011,7 +1075,6 @@ Rules for this log:
 | Q-09 | What time and time zone is the 27 Nov deadline? | Planning the last upload | TA |
 | Q-10 | The Kaggle competition includes `train_images_hyena/` and `train_images_leopard/` (train photos only, no test photos), but the PDF says "You do not get the images" and that the provided features are "the only representation of the images you may use". Is any use allowed, for example *looking* at a few train photos during error analysis to explain mistakes? Until the TA says yes, nobody opens them (D-017). | Academic-misconduct risk vs. clearer error analysis for the report | TA |
 | Q-11 | 1,867 photos have 501–504 SIFT keypoints, but the PDF says "up to 500". Low priority. | Harmless for us; just a mismatch | — |
-| Q-12 | The first probe gave 31% overall (D-018). A second probe (`new_individual` for hyena rows, a dummy label that never scores for leopard rows) would give the hyena share, and the leopard share then follows. Worth one more submission? It matters most if a later model uses a separate threshold per species. | Per-species validation mix (D-020) | Team |
 | Q-13 | The tagging rule says "the corresponding **notebook** must be tagged". For the probe and v1 we tag the commit holding the code and CSV, but there's no notebook yet. Is that enough, or does each submission need its own notebook? | Compliance with [INSTR 1c] | TA |
 | Q-14 | The course asks for three model versions, each better than the last. Do v1.2–v1.5 count as versions, or only the ranking changes (v1, v1.6)? We named the LDA model v1.6 rather than v2 (D-027). | What goes in the final notebook and how we present the gains | Team |
 
@@ -1020,3 +1083,4 @@ Rules for this log:
 - **Q-04 (use test features without labels):** the TA could not be asked; the team decided to allow test-photo similarities in the new-animal decision (D-028, 2026-11-24).
 - **Q-05 (tag format):** D-010 accepted.
 - **Q-08 (spend a submission on the probe):** yes, D-018.
+- **Q-12 (second probe for per-species shares):** done 2026-11-24, D-033: hyena about 40% new, leopard about 24%.
