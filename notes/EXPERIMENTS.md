@@ -1,0 +1,143 @@
+# Experiment log — v2.1 to v2.5
+
+Continues `notes/PROJECT.md` §4 (v0–v1.8, then v2 / v2.1). Index: [experiments/README.md](../experiments/README.md).
+
+Every number below is from the numpy / scikit-learn / LightGBM pipeline in `src/reid/` and `scripts/34_validate_v2.py`. Nothing here writes a Kaggle score locally; Kaggle public numbers are what we typed in after an upload.
+
+**Ruler.** Unless stated otherwise: animal halves A/B, 31% new animals per species, near-duplicate groups at cosine **0.72**, placement tuned on seeds 0–9 of one half, reported on seeds 100–104 of the other. Written `A→B / B→A (mean)`. After v2.1's public score came back lower than this ruler, we **thin** the report set to at most 3 query photos per near-duplicate group (`--thin-report 3`). That is the test-like ruler used to pick v2.2 and v2.5.
+
+---
+
+## Starting point — v2.1 (sub-08)
+
+v2.1 is LDA-fused ranking (v1.6) + learned `new_individual` placement (v1.4) + exhaustive same-species SIFT, plus the extras that were already kept:
+
+1. **Exhaustive spots.** Every photo is matched to every same-species photo (`python3 -m reid.sift_allpairs`). Photo score = 0.5·cosine + 0.5·LDA cosine + 0.08·log(1+lined-up spots).
+2. **Linked queries.** Test photos of the same species that share ≥10 spots or cosine ≥0.70 share ranking evidence.
+3. **Pseudo-catalogue.** A query whose top animal has ≥10 lined-up spots with it becomes an extra catalogue photo of that animal; every query is re-scored against those extras (itself excluded).
+4. **MLP blend + cluster/side placement inputs.**
+
+Numpy validation (`scripts/34_validate_v2.py --version v2.1`): **0.8454 / 0.8655 (mean 0.8555)**. Public came back **≈ 0.84**, so the unthinned ruler was too easy.
+
+---
+
+## 1. The ruler was too self-similar
+
+Label-free profile, real test vs the 0.72 ruler:
+
+| | catalogue spots ≥8 | query–query spots ≥10 | query twin cosine ≥0.7 |
+|---|---:|---:|---:|
+| real test | 0.470 | 0.480 | 0.301 |
+| ruler (0.72) | 0.434 | 0.574 | 0.453 |
+| ruler thinned to ≤3 queries per group | 0.426 | 0.488 | 0.322 |
+
+Thinning matches the test. On that ruler, with placement still trained unthinned:
+
+| | A→B / B→A (mean) |
+|---|---|
+| v2 | 0.8397 / 0.8425 (**0.8411**) |
+| v2.1 | 0.8482 / 0.8474 (**0.8478**) |
+
+v2.1 thin 0.848 ↔ public ≈ 0.84. Later decisions use `--thin-report 3`.
+
+Logs: `experiments/evidence/logs/nay_thin_v2.1_tune0.txt`, `nay_validate_v2.1.txt`.
+
+---
+
+## 2. Ranking, not placement, was the leftover error
+
+Failure dump of thinned v2.2 (same picture as v2.1): score 0.866, lost 0.134 per photo.
+
+- known animal not among our 4 names: **0.062 (46% of the loss)**
+- `new_individual` placed above a correct name: 0.051 (38%)
+- new animal, `new_individual` not 1st: 0.019 (14%)
+
+Misses: 9.4% of known queries; median cosine to the true animal 0.27; 2% with ≥8 spots; 47% have a same-side catalogue photo. Perfect placement with this ranking would score **≈ 0.91**. So the next move is to re-order the candidate animals, not to tune the `new_individual` threshold again.
+
+---
+
+## 3. v2.2 — learned re-ranker (the actual jump)
+
+This is not hyperparameter tuning of v2.1. It is a **second model**.
+
+v2.1 already puts the true animal in the top 20 for most known queries (rank-1 ~82%, ranks 2–20 another ~13%). The hand-made score (fixed 0.5/0.5/0.08 mix) cannot weigh "this animal has 23 lined-up spots on one photo but a weak LDA cosine" against "this animal has a strong cosine and no spots". An earlier re-ranker (script 26) failed because it only saw summary scores. Exhaustive SIFT gives **every** candidate real spot evidence, so a listwise model has something to look at.
+
+For each query, take v2.1's 20 best animals. Each candidate is a row of:
+
+- v2.1 score, rank, gap to #1
+- best raw cosine, best LDA cosine, mean of its 3 best photo scores
+- best and 2nd-best spot counts, #photos with ≥4 / ≥8 spots
+- pseudo-catalogue score, √MLP probability, linked-query mean, PLDA
+- #photos, #same-side photos, species, left/right view
+
+LightGBM `LGBMRanker` (LambdaRank, allowed gradient boosting) is trained on the 10 train splits of one animal half and applied to the other. Placement is **cross-fitted**: it is trained on lists re-ranked by a ranker that did not see those splits, so at test time it sees the same kind of list.
+
+Known-query ranks under v2.1 vs + re-ranker:
+
+| | rank-1 (A→B / B→A) | top-4 |
+|---|---|---|
+| v2.1 | 0.803 / 0.830 | 0.900 / 0.885 |
+| **+ re-ranker** | **0.845 / 0.863** | **0.925 / 0.915** |
+
+Full MAP@5, numpy, original 0.72 ruler: **0.8675 / 0.8781 (0.8728)** vs v2.1 0.8555.
+Thinned: **0.8673 / 0.8678 (0.8676)** vs v2.1 0.8478. **+0.019**. That is the gain.
+
+Frozen at 15 leaves, truncation 5, 400 trees. Nearby settings were 0.868–0.873; the idea is robust, the leaf/truncation pair is not the story.
+
+**v2.2** = `src/reid/models/v2.py` (`fit_v22` / `predict_v22`). Submission `submissions/sub-09-v2.2-2026-11-25.csv`. Fallback upload.
+
+Logs: `nay_validate_v2.2.txt`, `nay_thin_v2.2_tune0.txt`, `nay_make_v2.2.txt`.
+
+---
+
+## 4. Tries that did not beat v2.2
+
+These are part of the journey. Each was a real change, scored on the same thinned ruler, and dropped because it did not beat v2.2. The code still runs them (`scripts/34_validate_v2.py --version v2.3` / `v2.4`, `--ranker-seeds 5`, `--new-prior`).
+
+**v2.3 — 30 candidates instead of 20.** The true animal is sometimes ranked 21st–30th under v2.1, so a longer list might let the re-ranker rescue it. Thinned **0.8683** vs v2.2 **0.8676**. Noise. `submissions/sub-10-v2.3-2026-11-25.csv` kept as a backup; public **0.86**. Holdout: 0.88059, below v2.2's 0.88426. Log: `nay_thin_v2.3_tune0.txt`.
+
+**Bagged re-ranker.** LightGBM samples 80% of rows and columns, so one seed is a bit noisy. Five seeds, scores averaged: **0.8664** vs single-seed 0.8676. Seed noise was already small. Log: `nay_thin_v2.2_bag5.txt`.
+
+**P(new) prior.** Placement's mean P(new) is a bit above the 31% probe rate. Forcing it to 0.31 / 0.33 (or each split's true share): **0.863–0.865**. MAP prefers a slight "new" lean: putting `new_individual` 2nd when unsure costs little. Logs: `nay_prior_*.txt`.
+
+**Opposite-flank evidence.** Known misses are often the other flank. Extra cross-side candidates plus a cross-side LDA score: **0.8682–0.8690**. At most +0.001; the left–right projection on these descriptors is weak.
+
+**v2.4 — blend P(new) with the query-cluster mean.** Photos linked by strong spots or cosine should agree on new-vs-known. Blend 50/50: **0.8672** vs v2.2 0.8676. A first try looked like +0.002 and did not replicate. Log: `nay_thin_v2.4.txt`.
+
+None of these replace v2.2. The next keep is a different idea (second catalogue pass), not another tweak of the list.
+
+---
+
+## 5. v2.5 — second pseudo-catalogue pass (small extra gain)
+
+The first pseudo-catalogue (spot-based) was the only earlier change that moved the ranking *ceiling*. v2.2's placement model is a better judge of "is my top animal right?" than raw spot counts.
+
+- **Pass 1** = v2.2 (cross-fitted on every train split).
+- Photos with P(top-1 is right) ≥ 0.8: about **51%** of queries, **95%** of those actually right on the ruler. They join the catalogue labelled with pass-1's top animal.
+- **Pass 2** rebuilds candidate features against that expanded catalogue and refits re-ranker + placement (still cross-fitted).
+
+Thinned numpy (`scripts/34_validate_v2.py --version v2.5 --thin-report 3`): **0.8702 / 0.8698 (0.8700)** vs v2.2 0.8676. Better on both halves. **+0.002**.
+
+**v2.5** = `fit_v25` / `predict_v25`. Submission `submissions/sub-12-v2.5-2026-11-25.csv`. Recommended upload; v2.2 is the fallback. Expected public ≈ 0.862 (thin − 0.008, calibrated on v2.1 and v2.3). v2.5 has not been scored on the local holdout.
+
+Logs: `nay_thin_v2.5.txt`, `nay_make_v2.5.txt`.
+
+---
+
+## Local train holdout
+
+A second check, carved from **train** (`tr_` ids only) by `scripts/41_make_local_holdout.py`: 1,493 queries, 4,529 gallery photos, 31% new, species mix matched to test. Models fit on gallery labels only; query labels are used after prediction.
+
+| Version | nay | server |
+|---|---:|---:|
+| v2.1 | 0.86427 | 0.86499 |
+| v2.2 | **0.88426** | **0.88362** |
+| v2.3 | 0.88059 | 0.88072 |
+
+Same ordering as the thinned ruler (v2.2 > v2.3 > v2.1). Details: [H001–H004](../experiments/README.md).
+
+---
+
+## What to upload
+
+**v2.5 / sub-12**, fallback **v2.2 / sub-09**.

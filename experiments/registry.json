@@ -1,0 +1,16 @@
+{
+  "note": "Version table. Narrative: notes/EXPERIMENTS.md",
+  "versions": [
+    {"id": "v2.1", "verdict": "starting point", "thin": 0.8478, "protocol": "thinned-ab"},
+    {"id": "v2.2", "verdict": "kept (fallback)", "thin": 0.8676, "protocol": "thinned-ab"},
+    {"id": "v2.3", "verdict": "dropped", "thin": 0.8683, "protocol": "thinned-ab"},
+    {"id": "v2.4", "verdict": "dropped", "thin": 0.8672, "protocol": "thinned-ab"},
+    {"id": "v2.5", "verdict": "kept (upload)", "thin": 0.8700, "protocol": "thinned-ab"}
+  ],
+  "holdout": [
+    {"id": "H001", "version": "v2.1", "host": "nay", "overall": 0.86427},
+    {"id": "H002", "version": "v2.2", "host": "nay", "overall": 0.88426},
+    {"id": "H003", "version": "v2.3", "host": "nay", "overall": 0.88059},
+    {"id": "H004", "version": "v2.1/v2.2/v2.3", "host": "server", "overall": [0.86499, 0.88362, 0.88072]}
+  ]
+}

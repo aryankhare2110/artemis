@@ -1,0 +1,5 @@
+v2.5: fitting re-ranker and placement on 10 splits
+v2.5: new_individual rank shares: 1=39.2%, 2=58.5%, 3=2.4%, 4=0.0%, 5=0.0%
+v2.5: fitted models saved to models/v2.5
+Checking submissions/sub-12-v2.5-2026-11-25.csv
+  RESULT: OK to upload

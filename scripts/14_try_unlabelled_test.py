@@ -13,7 +13,7 @@ The pretend-test photos are the validation queries (31% new animals).
 Their names are used only to score the result, never to build the groups
 or the typical photo.
 
-This is not a Kaggle submission. It only uses validation queries as a
+This is a local experiment. It only uses validation queries as a
 pretend test; models still predict each real test photo on its own (D-008).
 """
 

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Re-ID Run Tracker</title>
+<style>
+:root { --bg:#f5f6f3; --panel:#fff; --ink:#1b2220; --muted:#5d6763; --line:#dde1db; --accent:#1d6b58; --good:#2f7d43; --warn:#b97a10; --bad:#b2412c; --chip:#eaeee8;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; --sans: system-ui, "Segoe UI", Roboto, sans-serif; }
+@media (prefers-color-scheme: dark) { :root { --bg:#111513; --panel:#181e1b; --ink:#e5e9e4; --muted:#9aa59f; --line:#2c3531; --accent:#5cc0a2; --good:#6cc983; --warn:#e3a83a; --bad:#ec7a62; --chip:#222a26; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 var(--sans); }
+.wrap { max-width:1200px; margin:0 auto; padding:20px 16px 60px; display:grid; gap:18px; }
+header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:8px; }
+h1 { font-size:1.5rem; margin:0; } h2 { font-size:1.05rem; margin:0 0 8px; }
+.muted { color:var(--muted); } .mono { font-family:var(--mono); font-size:.85em; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; min-width:0; }
+.rec { border-left:4px solid var(--good); }
+.grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:18px; }
+.scroll { overflow-x:auto; }
+table { border-collapse:collapse; width:100%; }
+th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { font:600 .72rem/1.2 var(--mono); text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; font-family:var(--mono); }
+.chip { display:inline-block; padding:2px 8px; border-radius:999px; font:600 .72rem/1.6 var(--mono); background:var(--chip); color:var(--muted); white-space:nowrap; }
+.chip.ready { background:color-mix(in srgb,var(--good) 18%,transparent); color:var(--good); }
+.chip.up { background:color-mix(in srgb,var(--accent) 15%,transparent); color:var(--accent); }
+.chip.run { background:color-mix(in srgb,var(--warn) 18%,transparent); color:var(--warn); }
+.chip.drop { background:color-mix(in srgb,var(--bad) 14%,transparent); color:var(--bad); }
+.best td { font-weight:600; }
+.bar { height:10px; background:var(--chip); border-radius:3px; position:relative; min-width:80px; }
+.bar i { position:absolute; inset:0 auto 0 0; background:var(--bad); border-radius:3px; }
+details.exp { border-bottom:1px solid var(--line); padding:8px 2px; }
+details.exp summary { cursor:pointer; list-style:none; display:grid; grid-template-columns:56px 1fr auto auto; gap:10px; align-items:baseline; }
+details.exp summary::-webkit-details-marker { display:none; }
+details.exp summary::before { content:"▸"; position:absolute; margin-left:-14px; color:var(--muted); }
+details.exp[open] summary::before { content:"▾"; }
+details.exp .body { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px 18px; padding:10px 0 4px 66px; }
+details.exp .body b { display:block; font:600 .7rem/1.4 var(--mono); text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+.primer { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px 18px; }
+.primer b { display:block; color:var(--accent); }
+#exps { padding-left:14px; }
+.dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--good); margin-right:6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>Re-ID Run Tracker</h1><div class="muted">Hyena &amp; leopard re-ID · Kaggle closes 27 Nov 2026 · public = 30% of test (~840 photos, ±0.013 noise)</div></div>
+    <div class="muted mono"><span class="dot" id="live"></span>status <span id="upd">…</span> · jobs <span id="jupd">…</span></div>
+  </header>
+
+  <div class="card rec"><b>Now:</b> <span id="rec"></span><div class="muted" style="margin-top:4px" id="calib"></div></div>
+
+  <details class="card" id="primer-card"><summary><b>New here? How the pipeline works (click)</b></summary><div class="primer" id="primer" style="margin-top:10px"></div></details>
+
+  <div class="card">
+    <h2>Versions: local vs expected vs actual</h2>
+    <div class="muted" style="margin-bottom:6px">Ruler = validation (0.72 groups, 31% new, A/B animal halves). Thin keeps ≤3 queries per occasion. Frozen local = 1,493 held-out queries, all fitting on the 4,529-photo gallery only. Expected public ≈ thin − 0.008 is provisional. ≈ marks approximate public scores.</div>
+    <div class="scroll"><table id="versions"><thead><tr><th>Version</th><th>What changed</th><th class="n">Ruler</th><th class="n">Thin</th><th class="n">Frozen local</th><th class="n">Local known</th><th class="n">Local new</th><th class="n">Expected public</th><th class="n">Actual public</th><th>File</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+  </div>
+
+  <div class="card">
+    <h2>What is running where (auto-refresh 30 s)</h2>
+    <div class="scroll"><table id="jobs"><thead><tr><th>Host</th><th>PID</th><th class="n">Elapsed</th><th>Command</th></tr></thead><tbody></tbody></table></div>
+    <div class="muted" style="margin-top:8px" id="jobs-note"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Where v2.2 loses points (thin ruler, 0.134 per photo)</h2>
+      <table id="loss"><thead><tr><th>Cause</th><th class="n">Lost</th><th></th><th>Fixable?</th></tr></thead><tbody></tbody></table>
+    </div>
+    <div class="card">
+      <h2>Latest</h2>
+      <table id="log"><thead><tr><th>When</th><th>What</th></tr></thead><tbody></tbody></table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Every run, explained (newest first, click a row)</h2>
+    <div id="exps"></div>
+    <div class="muted" style="margin-top:6px">Full detail: <span class="mono">notes/EXPERIMENTS.md</span>. Explainer, local comparison and failure-case gallery: <span class="mono">site/index.html</span>.</div>
+  </div>
+</div>
+<script>
+const f3 = v => v == null ? "—" : Number(v).toFixed(v < 0.5 ? 5 : (String(v).split(".")[1] || "").length > 4 ? 5 : 4).replace(/0+$/, "").replace(/\.$/, "");
+const fmt = v => v == null ? "—" : Number(v).toFixed(3);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+function chip(status) {
+  const s = status.toLowerCase();
+  const cls = s.includes("ready") ? "ready" : s.includes("upload") ? "up" : s.includes("run") ? "run" : s.includes("drop") ? "drop" : "";
+  return el("span", status, "chip " + cls);
+}
+function fill(id, rows, build) { const tb = document.querySelector(`#${id} tbody`); tb.replaceChildren(...rows.map(build)); }
+async function loadStatus() {
+  const s = await (await fetch("status.json?" + Date.now())).json();
+  document.getElementById("upd").textContent = s.updated;
+  document.getElementById("rec").textContent = s.recommendation;
+  document.getElementById("calib").textContent = s.calibration;
+  const bestPub = Math.max(...s.versions.map(v => v.public || 0));
+  fill("versions", s.versions, v => {
+    const tr = el("tr"); if (v.public === bestPub || /ready - upload/i.test(v.status)) tr.className = "best";
+    [el("td", v.v, "mono"), el("td", v.what), el("td", fmt(v.ruler), "n"), el("td", fmt(v.thin), "n"),
+     el("td", v.local == null ? "—" : Number(v.local).toFixed(5), "n"), el("td", fmt(v.local_known), "n"), el("td", fmt(v.local_new), "n"),
+     el("td", v.expected == null ? "—" : "≈ " + fmt(v.expected), "n"), el("td", v.public == null ? "—" : (v.public_approx === "true" ? "≈ " : "") + String(v.public), "n"),
+     el("td", v.file, "mono")].forEach(td => tr.append(td));
+    const td = el("td"); td.append(chip(v.status)); tr.append(td); return tr;
+  });
+  const maxLoss = Math.max(...s.loss.map(l => l.lost));
+  fill("loss", s.loss, l => { const tr = el("tr"); tr.append(el("td", l.cause), el("td", l.lost.toFixed(3), "n"));
+    const td = el("td"); const b = el("div", null, "bar"); const i = el("i"); i.style.width = (l.lost / maxLoss * 100) + "%"; b.append(i); td.append(b); tr.append(td, el("td", l.fixable)); return tr; });
+  fill("log", s.log, ([w, t]) => { const tr = el("tr"); tr.append(el("td", w, "mono"), el("td", t)); return tr; });
+  const open = new Set([...document.querySelectorAll("details.exp[open]")].map(d => d.dataset.id));
+  document.getElementById("exps").replaceChildren(...s.experiments.map((e, i) => {
+    const d = el("details", null, "exp"); d.dataset.id = e.id; if (open.has(e.id) || (open.size === 0 && i === 0)) d.open = true;
+    const sm = el("summary"); sm.append(el("span", e.id, "mono"), el("span", e.name), el("span", e.score, "mono"), chip(e.verdict));
+    const body = el("div", null, "body");
+    [["Why we tried it", e.why], ["What we did", e.how], ["What happened", e.result], ["What it means", e.meaning]].forEach(([h, t]) => { const c = el("div"); c.append(el("b", h)); c.append(document.createTextNode(t || "")); body.append(c); });
+    d.append(sm, body); return d;
+  }));
+  document.getElementById("primer").replaceChildren(...(s.primer || []).map(([h, t]) => { const c = el("div"); c.append(el("b", h)); c.append(document.createTextNode(t)); return c; }));
+}
+async function loadJobs() {
+  try {
+    const j = await (await fetch("jobs.json?" + Date.now())).json();
+    document.getElementById("jupd").textContent = j.at;
+    const rows = j.jobs.length ? j.jobs : [{host: "—", pid: "", elapsed: "", cmd: "nothing of ours is running"}];
+    fill("jobs", rows, r => { const tr = el("tr"); tr.append(el("td", r.host, "mono"), el("td", r.pid, "mono"), el("td", r.elapsed, "n"), el("td", r.cmd.replace(/^\S*python\S*\s+/, ""), "mono")); return tr; });
+    document.getElementById("jobs-note").textContent = j.jobs.length ? (j.jobs.length + " job(s)") : "no jobs";
+    document.getElementById("live").style.background = "var(--good)";
+  } catch (e) { document.getElementById("live").style.background = "var(--bad)"; }
+}
+loadStatus(); loadJobs(); setInterval(loadJobs, 30000); setInterval(loadStatus, 60000);
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+{
+  "version": "v2.1",
+  "protocol": "gallery-only-holdout-v1",
+  "started_at": "2026-11-24T22:27:38.797053+00:00",
+  "finished_at": "2026-11-24T22:29:43.725179+00:00",
+  "elapsed_seconds": 124.92812376603251,
+  "n_gallery": 4529,
+  "n_test": 1493,
+  "n_known": 1030,
+  "n_new": 463,
+  "tune_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "tau": 0.72,
+  "query_labels_used_for_training": false,
+  "input_sha256": {
+    "holdout_queries.csv": "c8bcf0d6aaf96f2bd652cd94212905ac8da47f8c4555256aca5c3f95acf96e60",
+    "holdout_gallery.csv": "0c3fc3bbbba7f4dc735c98047085336816398a6cf4242b98da933c483e70f7e0",
+    "holdout_answers.csv": "8a94f2c3e0cba44ec93b5b1185485fa7ceb0bc7005d6354b9b7632e8d8833339"
+  },
+  "inliers": "cache/sift_inliers_r0.8_t8.npy",
+  "overall": 0.864266577361018,
+  "known": 0.8361812297734628,
+  "new": 0.9267458603311736,
+  "species": {
+    "hyena": 0.8485407066052225,
+    "leopard": 0.8764251781472683
+  }
+}

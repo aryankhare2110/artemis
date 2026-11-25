@@ -5,13 +5,27 @@
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
+.venv/
 
 # SIFT keypoints (~600 MB): too big for GitHub; each teammate downloads them (D-016).
 # Matches both the .npz files and auto-unzipped folders of the same name.
 reid_student_data_main/sift_features_*.npz
+reid_student_data_main/sift*.zip
 
 # Training photos: the rules don't allow using them, and they're ~380 MB (D-017).
 train_images_*/
 
 # Cached intermediate results of slow experiments (rebuilt by the scripts that write them).
 cache/
+
+# Fitted models written by scripts/20_make_submission.py (regenerated in one command).
+/models/
+
+# Generated holdout predictions, scores, and per-run output directories.
+/local_holdout/results/
+
+# Runtime logs and live job snapshots.
+*.log
+nohup.out
+/site/tracker/jobs.json
+/site/tracker/*.json.tmp

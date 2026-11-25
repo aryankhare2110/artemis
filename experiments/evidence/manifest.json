@@ -1,0 +1,185 @@
+{
+  "note": "Numpy validation logs and local-holdout JSONs.",
+  "artifacts": [
+    {
+      "path": "experiments/evidence/holdout/nay_v2.1.json",
+      "bytes": 1006,
+      "sha256": "744c965c8b4ae4fbbdbe19f40ca6d7c18c3d63d27c9695d55937b322846be749"
+    },
+    {
+      "path": "experiments/evidence/holdout/nay_v2.2.json",
+      "bytes": 1006,
+      "sha256": "dc0814d63c509eb9ba17530ca6170ba7c87b8b5920718b62e45f17f878bceae8"
+    },
+    {
+      "path": "experiments/evidence/holdout/nay_v2.3.json",
+      "bytes": 1007,
+      "sha256": "78a13081864455acf6e1c896d346dc2f224e2dd8e36022d6a7af4f69c79a33ac"
+    },
+    {
+      "path": "experiments/evidence/holdout/server_v2.1.json",
+      "bytes": 1030,
+      "sha256": "3d8106f53b2d05f561ed447024fd44c38adc5a23060e39e72b6fb115251d4a94"
+    },
+    {
+      "path": "experiments/evidence/holdout/server_v2.2.json",
+      "bytes": 1029,
+      "sha256": "f07a14d2366b680ba664c155160407e5ce6a2be2bd1dce5c3efcfb6e12411fd7"
+    },
+    {
+      "path": "experiments/evidence/holdout/server_v2.3.json",
+      "bytes": 1030,
+      "sha256": "b90578a2a39b82b0ad6f3ce09010d8fc3cc60d01e96a008454b5c154724f3f5d"
+    },
+    {
+      "path": "experiments/evidence/leaderboard_snapshot_2026-11-25.json",
+      "bytes": 2465,
+      "sha256": "e208addce5c9222e5186c7431cd6cdf268c1193dbab99e2ce95c8d85b2429f6a"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_dump_v2.2.txt",
+      "bytes": 315,
+      "sha256": "085174299df57ff5a089a031579b905cc52202dd36eb53627f6036e1d3c59e79"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_holdout_v2.1.txt",
+      "bytes": 630,
+      "sha256": "62f034f1e7f1cabe704b70133aa7b12474a712c533c9909f0e71bd68ec56da13"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_holdout_v2.2.txt",
+      "bytes": 291,
+      "sha256": "655632a704231e45f1fdec95e74046d9546901fdc4fc72f0de11ca970e75bcba"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_holdout_v2.3.txt",
+      "bytes": 291,
+      "sha256": "428c13d05b28acd9b3703a403baeda07be10b3519c2018b6857e5cce32272f89"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_make_v2.1.txt",
+      "bytes": 613,
+      "sha256": "8aa238fca888fa4e522d894dae05ba76b4948f1e50bac3ea7c07923f7327659f"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_make_v2.2.txt",
+      "bytes": 274,
+      "sha256": "a4552751a75d3abe8d58954919823aa7d9872f5c2592aa76bafd660ec08bab0f"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_make_v2.3.txt",
+      "bytes": 274,
+      "sha256": "e47b6ed7ae22f8b0a9e69daaa13338a5b67148e164f1fa4b94f610abdace77ba"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_make_v2.4.txt",
+      "bytes": 274,
+      "sha256": "c4c8f94df6f6bd895680b5b5ad28f8851d96104d8d2ffa1f83a5f61f303bff58"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_make_v2.5.txt",
+      "bytes": 274,
+      "sha256": "9b18532a8b1ed927615cb8b9b037ea766642f37d2e17735f59c346c622a6e018"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_prior_newprior0.311.txt",
+      "bytes": 270,
+      "sha256": "437ffaf8dc313f560467b48bb6dd0720b3798c21f66f58ce7f6f41710fa82534"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_prior_newprior0.33.txt",
+      "bytes": 270,
+      "sha256": "33f720face9a8b606b43b4f59b99fcd9511b8e39ec6108376c93c266e2efe4b8"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_prior_newpriortrue.txt",
+      "bytes": 270,
+      "sha256": "0c630a1e47a81137ce1dfe251e964045863e875364c41431c671afdffa78808c"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_thin_v2.1_tune0.txt",
+      "bytes": 270,
+      "sha256": "527a32cc069fadec474f6b3de3bb775458a43de25b8b24273e1567567093d58b"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_thin_v2.1_tune3.txt",
+      "bytes": 270,
+      "sha256": "a0ec1ed5fb5dc9e81d37f3541ce5a26dc772281805c0e054fcb2305d2863f46e"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_thin_v2.2_bag5.txt",
+      "bytes": 270,
+      "sha256": "9fa7df5baea4da3fabcb01140beb2e55e134ccbb5cf925228d4e381abc25c441"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_thin_v2.2_tune0.txt",
+      "bytes": 270,
+      "sha256": "b74cc6015803bb2f912289331de8297877815f29ff1fde3043c4edd522093e15"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_thin_v2.2_tune3.txt",
+      "bytes": 270,
+      "sha256": "1910a4b8ffbcf45caae6b0807b596846dfa21ebb3ff58a22e38b4f0e217f64ec"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_thin_v2.3_tune0.txt",
+      "bytes": 270,
+      "sha256": "1a16125814f6fe8d9ef02ccca600776e1a3e7d083690e619aa2e8d4f322c5d7f"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_thin_v2.4.txt",
+      "bytes": 270,
+      "sha256": "4c43728bc1c268f927b77256b70e2270896a22a5db30cc849be5e0ff68e271f6"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_thin_v2.5.txt",
+      "bytes": 270,
+      "sha256": "bcf2af12257ca4a81638822295e71469f11edca434a80cf01b9c4805734ae69e"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_thin_v2_tune0.txt",
+      "bytes": 266,
+      "sha256": "ba0d763291b609a74179122e4243726c2b80b44c9fd68d52fb7b6de0f8b50a19"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_thin_v2_tune3.txt",
+      "bytes": 266,
+      "sha256": "eec0cab4781df8c20b0fa7e02a0257955f7c39f0f77aa4faacb6cb0917d32491"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_validate_v2.1.txt",
+      "bytes": 246,
+      "sha256": "f0320b69200adf6cb3d1e178891143fa8369bf744390e4fd1a332521274ddeab"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_validate_v2.2.txt",
+      "bytes": 246,
+      "sha256": "435fe31603a44611466f3428564cd042c1e8d91fa9563ac2e990089113b8a5b5"
+    },
+    {
+      "path": "experiments/evidence/logs/nay_validate_v2.3.txt",
+      "bytes": 270,
+      "sha256": "d3a43d40699e7af4b5d9a9c775530b4e88429eb3c1d55ce2b9e911e97b826753"
+    },
+    {
+      "path": "experiments/evidence/logs/server_cpu_allpairs.txt",
+      "bytes": 500,
+      "sha256": "37f8364b7038ba2791d3f794c8ae286b5904b4f43118c14f1ad41c66f9944d35"
+    },
+    {
+      "path": "experiments/evidence/logs/server_v2.1.txt",
+      "bytes": 657,
+      "sha256": "e2d5bb55c81f55623813675fa94f82384c9346d9caa8b98af8f01b76c16ba27d"
+    },
+    {
+      "path": "experiments/evidence/logs/server_v2.2.txt",
+      "bytes": 317,
+      "sha256": "eef43c2a59f1750cd6f10477e26b074ed33e640b9d04af4eb0609e624b79180e"
+    },
+    {
+      "path": "experiments/evidence/logs/server_v2.3.txt",
+      "bytes": 317,
+      "sha256": "a9a0bee4e61180d82478ea167306501702f6900be33c355cf3638a37f7c3eb80"
+    }
+  ]
+}

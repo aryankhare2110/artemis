@@ -1,0 +1,14 @@
+v2.1: trained on seed 0 (2065 queries)
+v2.1: trained on seed 1 (2145 queries)
+v2.1: trained on seed 2 (2632 queries)
+v2.1: trained on seed 3 (2396 queries)
+v2.1: trained on seed 4 (2582 queries)
+v2.1: trained on seed 5 (2465 queries)
+v2.1: trained on seed 6 (2380 queries)
+v2.1: trained on seed 7 (2820 queries)
+v2.1: trained on seed 8 (2907 queries)
+v2.1: trained on seed 9 (2447 queries)
+v2.1: new_individual rank shares: 1=41.8%, 2=54.6%, 3=3.3%, 4=0.2%, 5=0.1%
+v2.1: fitted models saved to models/v2.1
+Checking submissions/sub-08-v2.1-2026-11-25.csv
+  RESULT: OK to upload

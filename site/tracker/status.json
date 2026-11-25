@@ -1,0 +1,355 @@
+{
+ "updated": "2026-11-25 22:56",
+ "recommendation": "Upload v2.5 (submissions/sub-12-v2.5-2026-11-25.csv): thin ruler 0.870, +0.002-0.003 over v2.2 on both halves; expected public ≈ 0.862. Fallback: sub-09 (v2.2).",
+ "calibration": "Two-point fit (confirmed real scores): v2.1 thin 0.848 → public 0.84, v2.3 thin 0.8683 → public 0.86. Both agree: expected public ≈ thinned − 0.008; raw ruler overestimates by ~+0.021.",
+ "versions": [
+  {
+   "v": "v0",
+   "what": "probe: new_individual everywhere",
+   "ruler": null,
+   "thin": null,
+   "expected": null,
+   "public": 0.31113,
+   "file": "sub-01",
+   "status": "uploaded"
+  },
+  {
+   "v": "v1",
+   "what": "kNN + one threshold",
+   "ruler": null,
+   "thin": null,
+   "expected": null,
+   "public": 0.768,
+   "file": "sub-02",
+   "status": "uploaded"
+  },
+  {
+   "v": "v1.4",
+   "what": "learned new_individual position",
+   "ruler": null,
+   "thin": null,
+   "expected": null,
+   "public": 0.78436,
+   "file": "sub-03",
+   "status": "uploaded"
+  },
+  {
+   "v": "v1.5",
+   "what": "+ spot counts (top animals)",
+   "ruler": null,
+   "thin": null,
+   "expected": null,
+   "public": 0.78742,
+   "file": "sub-04",
+   "status": "uploaded"
+  },
+  {
+   "v": "v1.6",
+   "what": "LDA-fused cosine",
+   "ruler": 0.792,
+   "thin": null,
+   "expected": null,
+   "public": 0.8029,
+   "file": "sub-05",
+   "status": "uploaded"
+  },
+  {
+   "v": "v1.7",
+   "what": "+ MLP blend, spot bonus, test twins",
+   "ruler": 0.813,
+   "thin": null,
+   "expected": null,
+   "public": 0.8279,
+   "file": "sub-06",
+   "status": "uploaded"
+  },
+  {
+   "v": "v1.8",
+   "what": "+ PLDA, filtered spots",
+   "ruler": 0.823,
+   "thin": null,
+   "expected": null,
+   "public": 0.83486,
+   "file": "sub-07",
+   "status": "uploaded"
+  },
+  {
+   "v": "v2.1",
+   "what": "exhaustive SIFT (28M pairs) + pseudo-catalogue + MLP + cluster/side placement",
+   "ruler": 0.8555,
+   "thin": 0.8478,
+   "expected": 0.868,
+   "public": 0.84,
+   "file": "sub-08",
+   "status": "uploaded (exact score?)",
+   "public_approx": "true",
+   "local_experiment": "LOCAL-v2.1-server",
+   "local": 0.8649921857557491,
+   "local_known": 0.8358576051779936,
+   "local_new": 0.9298056155507559,
+   "local_status": "scored",
+   "local_host": "server"
+  },
+  {
+   "v": "v2.2",
+   "what": "v2.1 + learned LightGBM re-ranker over top-20 animals",
+   "ruler": 0.8728,
+   "thin": 0.8676,
+   "expected": 0.86,
+   "public": null,
+   "file": "sub-09",
+   "status": "ready (fallback)",
+   "local_experiment": "LOCAL-v2.2-server",
+   "local": 0.8836235766912257,
+   "local_known": 0.8656148867313916,
+   "local_new": 0.923686105111591,
+   "local_status": "scored",
+   "local_host": "server"
+  },
+  {
+   "v": "v2.3",
+   "what": "v2.2 with 30 candidates",
+   "ruler": 0.8742,
+   "thin": 0.8683,
+   "expected": 0.86,
+   "public": 0.86,
+   "file": "sub-10",
+   "status": "uploaded",
+   "public_approx": "false",
+   "local_experiment": "LOCAL-v2.3-server",
+   "local": 0.8807211431123018,
+   "local_known": 0.8636731391585761,
+   "local_new": 0.9186465082793377,
+   "local_status": "scored",
+   "local_host": "server"
+  },
+  {
+   "v": "v2.5",
+   "what": "v2.2 + second pseudo-catalogue pass from v2.2's confident answers (P(top-1) >= 0.8)",
+   "ruler": null,
+   "thin": 0.87,
+   "expected": 0.862,
+   "public": null,
+   "file": "sub-12",
+   "status": "READY - upload this"
+  }
+ ],
+ "loss": [
+  {
+   "cause": "Known animal not among our 4 names",
+   "lost": 0.062,
+   "fixable": "mostly no (other flank / 1-2 photos / no resemblance)"
+  },
+  {
+   "cause": "new_individual placed above a correct name",
+   "lost": 0.051,
+   "fixable": "yes - placement (coin flips, P(new)≈0.59)"
+  },
+  {
+   "cause": "New animal, new_individual not 1st",
+   "lost": 0.019,
+   "fixable": "yes - placement"
+  },
+  {
+   "cause": "Known animal named 2nd-4th",
+   "lost": 0.001,
+   "fixable": "solved by re-ranker"
+  }
+ ],
+ "experiments": [
+  {
+   "id": "v2.5",
+   "name": "Second pseudo-catalogue pass from v2.2's confident answers",
+   "score": "0.8700 thin",
+   "verdict": "kept",
+   "why": "v2.2's placement model is a better judge of 'is my top animal right?' than raw spot counts. Confident answers can seed a bigger, still-clean pseudo-catalogue.",
+   "how": "fit_v25 / predict_v25 in src/reid/models/v2.py. Pass 1 = v2.2 (cross-fitted). Photos with P(top-1 right) >= 0.8 join the catalogue labelled with pass-1's top animal. Pass 2 rebuilds candidate features and refits re-ranker + placement. scripts/34_validate_v2.py --version v2.5 --thin-report 3.",
+   "result": "0.8702 / 0.8698 (0.8700) vs v2.2 0.8673 / 0.8678 (0.8676) on the same thinned splits. sub-12 built.",
+   "meaning": "Small extra gain on both halves. Recommended upload; v2.2 is the fallback. Not scored on the local train holdout."
+  },
+  {
+   "id": "H004",
+   "name": "Server rerun of v2.1 / v2.2 / v2.3 on the local train holdout",
+   "score": "0.8650 / 0.8836 / 0.8807",
+   "verdict": "scored",
+   "why": "Confirm nay holdout numbers on a second machine, same frozen split.",
+   "how": "scripts/43_score_local_holdout.py on server, gallery-only fitting, 4 threads.",
+   "result": "v2.1 0.86499, v2.2 0.88362, v2.3 0.88072. Same ordering as nay; differences < 0.00073.",
+   "meaning": "v2.2 leads this holdout, matching the thinned A/B ruler."
+  },
+  {
+   "id": "H003",
+   "name": "v2.3 on the local train holdout (nay)",
+   "score": "0.88059 local",
+   "verdict": "scored",
+   "why": "Same frozen train split as H001/H002.",
+   "how": "scripts/43_score_local_holdout.py --version v2.3; gallery-only fitting.",
+   "result": "MAP@5 0.88059, known 0.86736, new 0.91001.",
+   "meaning": "Below v2.2 overall: a small known-animal gain is offset by worse new-animal placement."
+  },
+  {
+   "id": "H002",
+   "name": "v2.2 on the local train holdout (nay)",
+   "score": "0.88426 local",
+   "verdict": "scored",
+   "why": "Independent check carved from train.csv, not the A/B halves used for development.",
+   "how": "scripts/43_score_local_holdout.py --version v2.2; gallery-only fitting.",
+   "result": "MAP@5 0.88426, known 0.86443, new 0.92837. +0.020 over v2.1 on the same split.",
+   "meaning": "Same ordering as the thinned ruler. The gain is the re-ranker."
+  },
+  {
+   "id": "H001",
+   "name": "v2.1 on the local train holdout (nay)",
+   "score": "0.86427 local",
+   "verdict": "scored",
+   "why": "A frozen split of training photos (tr_ only) matching the test's new-animal share and species mix.",
+   "how": "scripts/41_make_local_holdout.py then scripts/43_score_local_holdout.py --version v2.1. 1,493 queries, 4,529 gallery photos.",
+   "result": "MAP@5 0.86427, known 0.83618, new 0.92675.",
+   "meaning": "Starting-point holdout number. Query labels used only after prediction."
+  },
+  {
+   "id": "v2.4",
+   "name": "Blend P(new) with the query-cluster mean",
+   "score": "0.8672 thin",
+   "verdict": "dropped",
+   "why": "Photos linked by strong spots or cosine should agree on new-vs-known.",
+   "how": "v2.4 in src/reid/models/v2.py (BLEND_A=0.5). scripts/34_validate_v2.py --version v2.4 --thin-report 3.",
+   "result": "0.8672 vs v2.2 0.8676 on the same thinned splits.",
+   "meaning": "A first try looked like +0.002 and did not replicate. v2.2 stays."
+  },
+  {
+   "id": "flank",
+   "name": "Opposite-flank evidence for the re-ranker",
+   "score": "0.8682–0.8690 thin",
+   "verdict": "dropped",
+   "why": "Known misses are often the other flank: the catalogue only shows the opposite side.",
+   "how": "Add cross-side animals to the candidate list and a cross-side LDA score; thinned A/B ruler.",
+   "result": "0.8682 with the extra score, 0.8690 with extra candidates only, vs v2.2 0.8676.",
+   "meaning": "At most +0.001. The left–right projection on these descriptors is weak."
+  },
+  {
+   "id": "prior",
+   "name": "Force mean P(new) to the 31% probe rate",
+   "score": "0.863–0.865 thin",
+   "verdict": "dropped",
+   "why": "Placement's mean P(new) sits a bit above the probe's 31% new-animal share.",
+   "how": "scripts/34_validate_v2.py --version v2.2 --thin-report 3 --new-prior 0.311 / 0.33 / --new-prior-true.",
+   "result": "0.31 → 0.8627; 0.33 → 0.8641; each split's true share → 0.8651. v2.2 without correction: 0.8676.",
+   "meaning": "Hurts. MAP prefers a slight new lean: putting new_individual 2nd when unsure costs little."
+  },
+  {
+   "id": "bag",
+   "name": "Average 5 LightGBM re-ranker seeds",
+   "score": "0.8664 thin",
+   "verdict": "dropped",
+   "why": "LightGBM samples 80% of rows and columns, so one seed's ordering is a bit noisy.",
+   "how": "scripts/34_validate_v2.py --version v2.2 --thin-report 3 --ranker-seeds 5.",
+   "result": "0.8641 / 0.8688 (0.8664) vs single-seed v2.2 0.8673 / 0.8678 (0.8676).",
+   "meaning": "No gain: seed-to-seed noise was already small."
+  },
+  {
+   "id": "v2.3",
+   "name": "30 re-ranker candidates instead of 20",
+   "score": "0.8683 thin",
+   "verdict": "dropped",
+   "why": "The true animal is sometimes ranked 21st–30th under v2.1; a longer list might let the re-ranker rescue it.",
+   "how": "scripts/34_validate_v2.py --version v2.3 --thin-report 3. sub-10 built.",
+   "result": "Thinned 0.8683 vs v2.2 0.8676. Holdout 0.88059 vs v2.2 0.88426. Public 0.86.",
+   "meaning": "Noise. Backup CSV only; v2.2 stays the pick."
+  },
+  {
+   "id": "v2.2",
+   "name": "LightGBM LambdaRank over the top 20 animals of v2.1",
+   "score": "0.8676 thin",
+   "verdict": "kept",
+   "why": "v2.1 already puts the true animal in the top 20 for most known queries. The hand-made 0.5/0.5/0.08 mix cannot weigh '23 spots, weak cosine' against 'strong cosine, no spots'. Exhaustive SIFT gives every candidate real spot evidence.",
+   "how": "fit_v22 / predict_v22. LGBMRanker on per-animal features of the top 20. Placement trained on lists re-ranked out-of-fold. scripts/34_validate_v2.py --version v2.2 --thin-report 3.",
+   "result": "Thinned 0.8673 / 0.8678 (0.8676) vs v2.1 0.8478. Known rank-1 0.80–0.83 → 0.84–0.86. sub-09.",
+   "meaning": "The actual jump (+0.019). A second model, not a threshold tweak. Fallback upload."
+  },
+  {
+   "id": "thin",
+   "name": "Thinned ruler after v2.1 public came in low",
+   "score": "v2.1 thin 0.8478",
+   "verdict": "kept",
+   "why": "v2.1 public ≈ 0.84 vs unthinned ruler 0.8555. The ruler had too many near-duplicate query photos.",
+   "how": "Keep at most 3 report queries per near-duplicate group (--thin-report 3). Label-free profile vs the real test: catalogue spots, query–query spots, twin cosine.",
+   "result": "Thinned profile matches the unlabeled test. v2.1 thin 0.848 ↔ public ≈ 0.84.",
+   "meaning": "Later picks (v2.2, v2.5) use this test-like ruler."
+  },
+  {
+   "id": "v2.1",
+   "name": "LDA + v1.4 placement + exhaustive SIFT + first pseudo-catalogue",
+   "score": "0.8478 thin",
+   "verdict": "kept",
+   "why": "v1.5–v1.8 only matched spots against a handful of candidate animals. Lined-up spots are near-certain when they fire.",
+   "how": "python3 -m reid.sift_allpairs, then rank: 0.5 cosine + 0.5 LDA cosine + 0.08 log(1+spots); linked queries share evidence; a query with ≥10 spots to its top animal joins the catalogue; MLP blend; cluster/side placement inputs.",
+   "result": "Unthinned 0.8454 / 0.8655 (0.8555). Public ≈ 0.84. sub-08.",
+   "meaning": "Starting point of the v2 line. First change that raised the ranking ceiling (pseudo-catalogue)."
+  }
+ ],
+ "log": [
+  [
+   "25 Nov 13:32",
+   "v2.3 public score = 0.86. Calibration: expected public ≈ thinned − 0.008 (v2.1 thin 0.848 → 0.84; v2.3 thin 0.8683 → 0.86)."
+  ],
+  [
+   "25 Nov 12:38",
+   "Server holdout rerun: v2.1 0.86499, v2.2 0.88362, v2.3 0.88072. Same ordering as nay."
+  ],
+  [
+   "25 Nov 04:50",
+   "v2.5 confirmed on the thinned ruler: 0.8700 vs v2.2 0.8676, better on both halves. sub-12 is the recommended upload."
+  ],
+  [
+   "25 Nov 04:15",
+   "Opposite-flank and v2.4 cluster blend both within noise of v2.2. Plateau at ~0.867–0.869 on the thinned ruler."
+  ],
+  [
+   "25 Nov 04:00",
+   "Local train holdout on nay: v2.1 0.86427, v2.2 0.88426, v2.3 0.88059. Gallery-only fitting, 1,493 tr_ queries."
+  ],
+  [
+   "25 Nov 01:31",
+   "Bagging 5 re-rankers: 0.8664 vs 0.8676 single — no gain."
+  ],
+  [
+   "25 Nov ~00:45",
+   "v2.3 (30 candidates) same as v2.2 within noise. Public later 0.86."
+  ],
+  [
+   "24 Nov ~23:45",
+   "Thinned ruler: v2.2 beats v2.1 by +0.019 on both folds. The gain is the LightGBM re-ranker."
+  ],
+  [
+   "24 Nov ~23:00",
+   "v2.1 uploaded: public ≈ 0.84. The unthinned ruler over-rated it."
+  ]
+ ],
+ "primer": [
+  [
+   "The task",
+   "For each of 2,791 test photos, give 5 guesses (animal IDs or new_individual). MAP@5 scores 1, ½, ⅓, ¼, ⅕ for the right answer at guess 1–5. About 31% of test photos are new animals."
+  ],
+  [
+   "Inputs",
+   "Per photo: a 2,152-number descriptor (similar for the same animal) and up to 500 SIFT keypoints (spots). No images."
+  ],
+  [
+   "Ranking",
+   "Score every catalogue animal: descriptor cosine + LDA cosine + lined-up spots, best photo per animal; confident test photos join the catalogue; 10% MLP; linked test photos share evidence; a LightGBM re-ranker reorders the top 20."
+  ],
+  [
+   "Placement",
+   "A boosted-tree model estimates P(new) and P(right animal is 1st…4th) and inserts new_individual where expected MAP is highest."
+  ],
+  [
+   "Rulers",
+   "Ruler = our validation (hide whole animals and whole photo occasions from train). Thin ruler = same with query photos thinned to ≤3 per occasion, which matches the real test; expected public ≈ thin − 0.008 (now confirmed by two real points: v2.1 0.848 → 0.84, v2.3 0.8683 → 0.86)."
+  ],
+  [
+   "Rules",
+   "Only provided features; classical ML (kNN, LDA, trees, LightGBM, scikit-learn MLP, keypoint matching). No external data."
+  ]
+ ]
+}

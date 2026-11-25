@@ -1,0 +1,12 @@
+v2.1: START gallery-only fitting; 4529 gallery, 1493 queries, 10 inner splits; query labels excluded
+v2.1: fitted features for seed 0 [11s]
+v2.1: fitted features for seed 1 [21s]
+v2.1: fitted features for seed 2 [32s]
+v2.1: fitted features for seed 3 [43s]
+v2.1: fitted features for seed 4 [52s]
+v2.1: fitted features for seed 5 [63s]
+v2.1: fitted features for seed 6 [76s]
+v2.1: fitted features for seed 7 [86s]
+v2.1: fitted features for seed 8 [95s]
+v2.1: fitted features for seed 9 [105s]
+v2.1: DONE overall=0.864267 known=0.836181 new=0.926746 [125s]; wrote local_holdout/results/v2.1.json

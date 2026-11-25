@@ -251,6 +251,10 @@ Validation scores depend on the split, so each one names its setup. "40/60" is t
 | 8 | `submissions/sub-08-v0.1-2026-11-24.csv` | probe 2: `new_individual` for hyena photos, placeholder `probe_none` (never scores) for leopard photos | — | **0.17554** | to do |
 | 9 | `submissions/sub-09-v1.9-2026-11-25.csv` | v1.9: v1.8 with placement trained on 40% / 24% new (D-034) | 0.881 / 0.895 (0.85 ruler); 0.825 / 0.834 (0.72 ruler), on 40/24 splits | **0.82998** | to do |
 | 10 | `submissions/sub-10-v2.0-2026-11-25.csv` | v2.0: v1.8 + hubness inputs + filtered-spot re-rank, placement trained on 0.85 and 0.72 splits (D-035) | 0.873 / 0.887 (0.85 ruler); 0.823 / 0.842 (0.72 ruler) | **0.83815** | to do |
+| — | `submissions/sub-08-v2.1-2026-11-24.csv` | v2.1: exhaustive SIFT + first pseudo-catalogue | 0.8478 thinned | ≈ 0.84 | to do |
+| — | `submissions/sub-09-v2.2-2026-11-25.csv` | v2.2: + LightGBM LambdaRank | **0.8676** thinned | unrecorded | to do |
+| — | `submissions/sub-10-v2.3-2026-11-25.csv` | v2.3: 30 candidates (dropped) | 0.8683 thinned | 0.86 | to do |
+| — | `submissions/sub-12-v2.5-2026-11-25.csv` | v2.5: second pseudo-catalogue pass | **0.8700** thinned | ≈ 0.862 expected | to do |
 
 All seven CSVs are written by `scripts/20_make_submission.py` and checked with `python3 scripts/20_make_submission.py check <file>`. The probe gets one warning, "fewer than 5 labels", which is expected for a probe.
 
@@ -725,6 +729,28 @@ The local evidence is split: a large gain on one half of the animals on the test
 
 ---
 
+### v2 and v2.1: exhaustive spot matching, shared test evidence (2026-11-24, D-039 to D-041)
+
+Run-by-run detail from v2.1 onward is in `notes/EXPERIMENTS.md`. Summary on the **0.72 ruler** (D-030):
+
+| Model | What changes | A→B | B→A | Mean | Public / expected |
+|---|---|---:|---:|---:|---:|
+| v1.8 | (reference) | 0.803 | 0.842 | 0.823 | 0.835 (actual) |
+| v2 | every photo matched against every same-species photo; 0.08·log(1+spots) on every photo score; linked test photos share evidence; placement + spots, twins, PLDA | 0.830 | 0.852 | 0.841 | ≈ 0.853 |
+| v2.1 | v2 + first pseudo-catalogue, MLP blend 0.1, cluster and side placement inputs | 0.845 | 0.866 | 0.856 | ≈ 0.84 (actual) |
+| v2.2 | v2.1 + LightGBM LambdaRank over the top 20 animals; cross-fitted placement | 0.868 | 0.878 | 0.873 | ≈ 0.86 expected |
+| v2.5 | v2.2 + second pseudo-catalogue pass (thinned ruler) | — | — | **0.870 thin** | ≈ 0.862 expected |
+
+v2.1 numpy validation: 0.8454 / 0.8655 (mean 0.8555). The unthinned ruler over-rated it; public ≈ 0.84. Later models are compared on the thinned ruler. See EXPERIMENTS.md for the re-ranker and the second pass.
+
+**Why exhaustive SIFT works.** v1.5–v1.8 only matched the top 8 animals × 3 photos. A ≥8-spot match between different animals is extremely rare, so when it fires it is near-certain.
+
+**Where the rest is lost.** About 12% of known queries have their animal outside the top 4. Half have no catalogue photo of the same flank. Perfect placement with v2.1's ranking would score ≈ 0.90, so the leftover work is ranking (v2.2), not another placement tweak.
+
+Code: `src/reid/sift_allpairs.py`, `src/reid/models/v2.py`, `scripts/34_validate_v2.py`.
+
+---
+
 ## 5. Decision log
 
 Rules for this log:
@@ -1059,6 +1085,67 @@ Rules for this log:
 - **Why:** Locally, the test-like ruler (which tracks Kaggle) gains +0.020 / −0.001 and the old ruler −0.001 / −0.003 (`scripts/36_try_last_ideas.py`). Since the rulers disagreed, Kaggle decided: 0.83815 against v1.8's 0.83486. The two files differ on only about 5% of rows, so the +0.003 is suggestive rather than proof, but Kaggle and the test-like ruler point the same way.
 - **Alternatives:** keep v1.8 (consistent on both rulers, 0.003 lower on Kaggle); keep only the filtered re-rank (+0.004 / −0.001 on the test-like ruler, not uploaded).
 - **Status:** proposed (team to accept)
+
+---
+
+**D-039 · 2026-11-24 · v2 pipeline uses only allowed libraries**
+- **Decision:** The v2 line lives in `src/reid/` with numpy, scipy, scikit-learn, LightGBM, and opencv for
+  keypoint matching only. Submissions are written by `scripts/20_make_submission.py` and validated by
+  `scripts/34_validate_v2.py`.
+- **Why:** course rules ban deep-learning frameworks in the method.
+- **Status:** accepted
+
+**D-040 · 2026-11-24 · v2: exhaustive SIFT fused into the ranking**
+- **Decision:** Match every photo against every same-species photo once (`python3 -m reid.sift_allpairs`), store
+  the inlier counts, add 0.08·log(1+spots) to every photo score; linked test photos share evidence; placement gets
+  spot, twin and PLDA inputs. Validated by `scripts/34_validate_v2.py`.
+- **Why:** +0.018 over v1.8 on the 0.72 ruler (0.841 vs 0.823), both folds.
+- **Alternatives:** looser matcher, whitened RootSIFT (no recall gain); learned pair fusion (worse);
+  metric learning (ties LDA).
+- **Status:** proposed (team to accept)
+
+**D-041 · 2026-11-24 · v2.1 = v2 + pseudo-catalogue, MLP blend, cluster/side placement inputs**
+- **Decision:** `submissions/sub-08-v2.1-2026-11-24.csv` from `python3 scripts/20_make_submission.py
+  v2.1`, using the inlier table from `python3 -m reid.sift_allpairs`. Fitted models are saved to
+  `models/v2.1/`. Slot #8 on Kaggle was already probe 2 (`sub-08-v0.1`).
+- **Why:** 0.845 / 0.866 (mean 0.856) vs v2 0.841, gains on both folds; first change that raises top-4
+  recall (0.877 → 0.892).
+- **Alternatives:** strong-spot step bonus (+0.001, noise); per-species γ and side inputs alone (noise).
+- **Status:** accepted. Numpy validation 0.8555. Public ≈ 0.84.
+
+**D-036 · 2026-11-24 · v2.2 = v2.1 + learned candidate re-ranker (`sub-09-v2.2`)**
+- **Decision:** `submissions/sub-09-v2.2-2026-11-25.csv` from `python3 scripts/20_make_submission.py v2.2`. The 20 best
+  animals of v2.1 are re-ordered by a LightGBM `LGBMRanker` (15 leaves, truncation 5, 400 trees) trained on 10
+  splits of train; placement is trained on splits re-ranked out-of-fold. Models in `models/v2.2/`.
+- **Why:** numpy validation 0.8675 / 0.8781 (mean 0.8728) vs v2.1 0.8555; thinned 0.8676 vs 0.8478. Known rank-1
+  0.80–0.83 → 0.84–0.86. This is a second model (listwise re-ranker), not a threshold tweak.
+- **Alternatives:** v2.1 (0.856); 30 candidates / bagging / P(new) prior — all within noise.
+- **Status:** accepted as fallback. Upload v2.5 last; keep v2.2 if v2.5 is clearly worse.
+
+---
+
+**D-037 · 2026-11-25 · Local train holdout**
+
+- **Decision:** `scripts/41_make_local_holdout.py` carves a labeled, test-like holdout from
+  **train.csv** (seed 100, tau 0.72, 31% new per species, subsampled to the real test's species mix)
+  → 1,493 `tr_` queries (463 new), 4,529 gallery photos, answers in `local_holdout/holdout_answers.csv`.
+  `scripts/42_score_local_holdout.py` / `scripts/43_score_local_holdout.py` score it with gallery-only
+  fitting. This is a second local ruler cut from train.csv.
+- **Why:** a frozen split that matches the test's new-animal share and species mix, independent of
+  the A/B halves used for development.
+- **Status:** done. Empty sample scores MAP@5 0.3101 (known 0.0000 / new 1.0000). v2.2 leads v2.1
+  and v2.3 on this split (H001–H004).
+
+**D-038 · 2026-11-25 · v2.5 = v2.2 + second pseudo-catalogue pass; submission #12 recommended**
+- **Registry correction:** this decision was previously also labeled D-037; the local-set decision keeps D-037.
+- **Decision:** `submissions/sub-12-v2.5-2026-11-25.csv` from `python3 scripts/20_make_submission.py v2.5`. Pass 1 is
+  v2.2; photos whose placement P(top-1 right) ≥ 0.8 become extra catalogue photos of their top animal; pass 2 refits
+  the re-ranker and placement on the new evidence. All pass-1 sets for training splits are cross-fitted.
+- **Why:** thinned ruler: 0.8702 / 0.8698 (0.8700) vs v2.2 0.8673 / 0.8678 (0.8676), better on both halves.
+  Expected public ≈ 0.862.
+- **Alternatives tried and dropped:** bagged re-rankers, prior correction of P(new), cluster-consistent
+  calls, opposite-flank evidence, 30 candidates: all within noise of v2.2.
+- **Status:** proposed (team to accept). Fallback: v2.2 (`sub-09`).
 
 ---
 

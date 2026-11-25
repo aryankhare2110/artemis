@@ -1,0 +1,5 @@
+version,recorded_public,public_status,original_ruler,thin_ruler,holdout_nay,holdout_server,expected_public
+v2.1,0.84,approximate,0.8555,0.8478,0.86427,0.86499,0.84
+v2.2,,unrecorded,0.8728,0.8676,0.88426,0.88362,0.86
+v2.3,0.86,user-verified,0.8742,0.8683,0.88059,0.88072,0.86
+v2.5,,unrecorded,,0.8700,,,0.862

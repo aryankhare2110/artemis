@@ -2,11 +2,15 @@
 
 Wildlife Re-Identification (Kaggle, ML course project). The repo name is temporary and will change later.
 
-Everything we found, decided and measured is in **[notes/PROJECT.md](notes/PROJECT.md)**.
+**Read this for the v2.1–v2.5 story:** [notes/EXPERIMENTS.md](notes/EXPERIMENTS.md) — how we went from v2.1 (LDA + placement + exhaustive SIFT) to v2.2 (re-ranker) to v2.5 (second catalogue pass), including the tries that did not stick.
+
+Earlier v0–v2.0: [notes/PROJECT.md](notes/PROJECT.md). Score protocols and the train holdout: [experiments/README.md](experiments/README.md).
+
+Everything that writes a submission lives in `src/reid/` (numpy, scipy, scikit-learn, LightGBM, opencv for SIFT matching only).
 
 ## How to run
 
-From the repository root (needs numpy, pandas, scipy, scikit-learn, matplotlib; opencv-python-headless for SIFT matching):
+From the repository root (needs numpy, pandas, scipy, scikit-learn, matplotlib, lightgbm; opencv-python-headless for SIFT matching):
 
 ```bash
 python3 scripts/20_make_submission.py v1         # writes the v1 CSV into submissions/
@@ -17,14 +21,28 @@ python3 scripts/20_make_submission.py v1.7       # writes the v1.7 CSV into subm
 python3 scripts/20_make_submission.py v1.8       # writes the v1.8 CSV into submissions/
 python3 scripts/20_make_submission.py v1.9       # writes the v1.9 CSV into submissions/
 python3 scripts/20_make_submission.py v2.0       # writes the v2.0 CSV into submissions/
-python3 scripts/20_make_submission.py check submissions/<file>.csv   # checks a CSV before upload
+python3 -m reid.sift_allpairs                     # all-pairs SIFT inlier table -> cache/ (~1 h on 64 cores)
+python3 scripts/34_validate_v2.py --version v2.1 --thin-report 3
+python3 scripts/34_validate_v2.py --version v2.2 --thin-report 3
+python3 scripts/34_validate_v2.py --version v2.5 --thin-report 3
+python3 scripts/20_make_submission.py v2.1       # sub-08-v2.1
+python3 scripts/20_make_submission.py v2.2       # sub-09-v2.2 (fallback)
+python3 scripts/20_make_submission.py v2.5       # sub-12-v2.5 (current best)
+python3 scripts/20_make_submission.py check submissions/<file>.csv
 ```
 
-The SIFT folders are not in git (too big). Put them in `reid_student_data_main/` after downloading the data.
+The SIFT folders are not in git (too big). Put them in `reid_student_data_main/` after downloading the course data.
+
+A second local check, carved from **train.csv**:
+
+```bash
+python3 scripts/41_make_local_holdout.py         # already committed under local_holdout/
+python3 scripts/43_score_local_holdout.py --version v2.2
+```
 
 ## Results
 
-| Version | What it is | Local MAP@5 | Kaggle public |
+| Version | What it is | Local / thinned MAP@5 | Kaggle public |
 |---|---|---|---|
 | v0 | probe: `new_individual` for every photo | — | 0.31113 |
 | v1 | nearest-neighbour ranking + one threshold | 0.81–0.83 | 0.768 |
@@ -34,6 +52,10 @@ The SIFT folders are not in git (too big). Put them in `reid_student_data_main/`
 | v1.7 | v1.6 + MLP blend, SIFT bonus, test twins, boosted placement | 0.871 / 0.889 | 0.82790 |
 | v1.8 | v1.7 + PLDA and filtered-spot placement inputs, 10 training splits | 0.874 / 0.891 | 0.83486 |
 | v1.9 | v1.8 trained on the measured 40% / 24% new shares (probe 2) | 0.825 / 0.834 (test-like ruler) | 0.82998 (not adopted) |
-| v2.0 | v1.8 + hubness inputs, filtered-spot re-rank, placement trained on mixed splits | 0.823 / 0.842 (test-like ruler) | **0.83815** (best) |
+| v2.0 | v1.8 + hubness inputs, filtered-spot re-rank, placement trained on mixed splits | 0.823 / 0.842 (test-like ruler) | 0.83815 |
+| v2.1 | exhaustive SIFT + first pseudo-catalogue + MLP + cluster/side placement | 0.8478 thinned | ≈ 0.84 |
+| v2.2 | v2.1 + LightGBM LambdaRank over the top 20 animals | **0.8676** thinned | unrecorded |
+| v2.3 | v2.2 with 30 candidates (dropped) | 0.8683 thinned | 0.86 |
+| v2.5 | v2.2 + second pseudo-catalogue pass (current best) | **0.8700** thinned | ≈ 0.862 expected |
 
-Local scores assume about 31% new animals and (from v1.4) the D-021 animal folds. Details: PROJECT.md §4.
+Upload **v2.5 / sub-12-v2.5**; fallback **v2.2 / sub-09-v2.2**. The +0.019 from v2.1 to v2.2 is the re-ranker. The +0.002 from v2.2 to v2.5 is the second catalogue pass. Story: [notes/EXPERIMENTS.md](notes/EXPERIMENTS.md). v2.0 (0.83815 public) is the best earlier line.

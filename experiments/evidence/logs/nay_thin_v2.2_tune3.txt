@@ -1,0 +1,4 @@
+validating v2.2, inliers cache/sift_inliers_r0.8_t8.npy, tau 0.72, 10 tune seeds, thin report 3 / tune 3
+A->B: weighted MAP@5 0.8646 ± 0.0141 | known 0.836 new 0.934 [372s]
+B->A: weighted MAP@5 0.8682 ± 0.0168 | known 0.827 new 0.947 [770s]
+mean of both folds: 0.8664
