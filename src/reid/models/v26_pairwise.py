@@ -63,6 +63,15 @@ def revised_scores(ranker, preference, features):
     return 0.62 * base + 0.38 * (normalized + base.mean(axis=1, keepdims=True))
 
 
+def placement_inputs(ranker, preference, names, features):
+    """Return the five preferred candidates and the scores used for v2.8 placement."""
+    scores = revised_scores(ranker, preference, features)
+    scores[names == None] = -1e9  # noqa: E711
+    order = np.argsort(-scores, axis=1, kind="stable")[:, :5]
+    top = np.take_along_axis(scores, order, axis=1)
+    return np.take_along_axis(names, order, axis=1), np.column_stack((top, top[:, :-1] - top[:, 1:]))
+
+
 def ranked_animals(ranker, preference, names, features):
     scores = revised_scores(ranker, preference, features)
     scores[names == None] = -np.inf  # noqa: E711

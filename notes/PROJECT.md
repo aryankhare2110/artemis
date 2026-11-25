@@ -778,6 +778,17 @@ and test SIFT descriptors from `--sift-dir`.
 
 ---
 
+### v2.8 placement calibrated on pairwise ranks
+
+v2.8 adds nine pairwise score and gap features to placement and trains its
+targets against the cross-fitted pairwise candidate order. It scored **0.87441**
+against v2.7's **0.87359** on the cached thinned ruler (**+0.00082**, five of
+ten splits improved). [Per-split results](../experiments/v28_pairwise_placement_thinned.csv).
+The submission generator accepts `v2.8` with the same full SIFT cache and raw
+descriptors as v2.7.
+
+---
+
 ## 5. Decision log
 
 Rules for this log:
@@ -1188,6 +1199,13 @@ Rules for this log:
   fitted on the tuning animal half during validation.
 - **Result:** 0.87359 against 0.87117 on the paired thinned ruler. This is an
   exploratory local result. A public score is pending.
+
+---
+
+**D-044 · 2026-11-26 · v2.8 calibrates placement on pairwise ranks**
+- **Decision:** Use out-of-fold pairwise candidate positions as placement targets
+  and include pairwise scores and gaps at fit and prediction time.
+- **Result:** 0.87441 versus 0.87359 on the cached thinned ruler. The public score is pending.
 
 ---
 

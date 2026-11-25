@@ -54,7 +54,8 @@ RANKER_SEEDS = [0]   # >1 seed = bag of re-rankers whose scores are averaged
 PASS2 = False        # v2.5: second pass whose pseudo-catalogue comes from pass 1's confident answers
 PAIRWISE = False
 SCRATCH_NOVELTY = False
-TWO_PASS_VERSIONS = ("v2.5", "v2.6", "v2.7")
+PAIRWISE_PLACEMENT = False
+TWO_PASS_VERSIONS = ("v2.5", "v2.6", "v2.7", "v2.8")
 PASS2_CONF = 0.8     # placement's P(top-1 is right) needed to join the pass-2 pseudo-catalogue
 PSEUDO_OVERRIDE: dict = {}   # global query row -> animal; replaces the spot-based pseudo set when non-empty
 _MEMO: dict = {}     # (species, query set, catalogue) -> fitted projector / MLP probabilities / PLDA scores
@@ -90,13 +91,14 @@ def _per_animal_max(S, labels, n):
 
 def set_version(version: str) -> None:
     """Set the shortlist, placement, and second-pass settings for a model version."""
-    global VERSION, K_CAND, BLEND_A, PASS2, PAIRWISE, SCRATCH_NOVELTY
+    global VERSION, K_CAND, BLEND_A, PASS2, PAIRWISE, SCRATCH_NOVELTY, PAIRWISE_PLACEMENT
     VERSION = "v2.2" if version == "v2.4" or version in TWO_PASS_VERSIONS else version
     K_CAND = 30 if version == "v2.3" else 20
     BLEND_A = 0.5 if version == "v2.4" else 1.0
     PASS2 = version in TWO_PASS_VERSIONS
-    PAIRWISE = version in ("v2.6", "v2.7")
-    SCRATCH_NOVELTY = version == "v2.7"
+    PAIRWISE = version in ("v2.6", "v2.7", "v2.8")
+    SCRATCH_NOVELTY = version in ("v2.7", "v2.8")
+    PAIRWISE_PLACEMENT = version == "v2.8"
 
 
 def _unit(X):
@@ -346,11 +348,17 @@ def _confident(P: Photos, q, g, ranker, placement, thr):
     return {int(r): a for r, a in zip(q[ok], n5[ok, 0])}
 
 
+def fit_candidate_preferences(ranker, candidates):
+    features = np.concatenate([candidate[1] for candidate in candidates])
+    answers = np.concatenate([candidate[2] for candidate in candidates]).astype(bool)
+    return v26_pairwise.fit_preference(ranker, features, answers)
+
+
 def fit_v25(P: Photos, splits, *, novelty=None):
     """v2.5. Pass-1 confident sets for the training splits come from v2.2 models fitted on the *other* half of
     the splits (cross-fitting); pass-2 re-ranker and placement are then fitted on pass-2 candidates."""
     if SCRATCH_NOVELTY and novelty is None:
-        raise ValueError("v2.7 requires scratch novelty features")
+        raise ValueError("Scratch novelty features are required for v2.7 and v2.8")
     half = len(splits) // 2
     PSEUDO_OVERRIDE.clear()
     pass1 = fit_v22(P, splits)
@@ -367,26 +375,34 @@ def fit_v25(P: Photos, splits, *, novelty=None):
     ranker = fit_ranker([c[1] for c in cands], [c[2] for c in cands])
     first = fit_ranker([c[1] for c in cands[half:]], [c[2] for c in cands[half:]])
     second = fit_ranker([c[1] for c in cands[:half]], [c[2] for c in cands[:half]])
+    if PAIRWISE_PLACEMENT:
+        first_preference = fit_candidate_preferences(first, cands[half:])
+        second_preference = fit_candidate_preferences(second, cands[:half])
     feats, labels = [], []
     for i, ((q, g, t), (names, X, _, detail)) in enumerate(zip(splits, cands)):
-        n5, f = reranked_features(P, q, g, names, X, detail, first if i < half else second)
+        held_ranker = first if i < half else second
+        n5, f = reranked_features(P, q, g, names, X, detail, held_ranker)
         if SCRATCH_NOVELTY:
             f = np.column_stack((f, novelty(q, g)))
+        if PAIRWISE_PLACEMENT:
+            held_preference = first_preference if i < half else second_preference
+            n5, pairwise_fields = v26_pairwise.placement_inputs(held_ranker, held_preference, names, X)
+            f = np.column_stack((f, pairwise_fields))
         feats.append(f)
         labels.append(v1_4_new_rank.training_labels(n5, t))
     models = dict(pass1=pass1, ranker=ranker, placement=fit_placement(np.vstack(feats), np.concatenate(labels)))
     if SCRATCH_NOVELTY:
         models["scratch_novelty"] = True
     if PAIRWISE:
-        features = np.concatenate([c[1] for c in cands])
-        answers = np.concatenate([c[2] for c in cands]).astype(bool)
-        models["preference"] = v26_pairwise.fit_preference(ranker, features, answers)
+        models["preference"] = fit_candidate_preferences(ranker, cands)
+    if PAIRWISE_PLACEMENT:
+        models["pairwise_placement"] = True
     return models
 
 
 def predict_v25(P: Photos, q, g, models, *, novelty=None):
     if models.get("scratch_novelty") and novelty is None:
-        raise ValueError("v2.7 requires scratch novelty features")
+        raise ValueError("Scratch novelty features are required for v2.7 and v2.8")
     over = _confident(P, q, g, *models["pass1"], PASS2_CONF)
     PSEUDO_OVERRIDE.clear()
     PSEUDO_OVERRIDE.update(over)
@@ -397,6 +413,9 @@ def predict_v25(P: Photos, q, g, models, *, novelty=None):
     n5, f = reranked_features(P, q, g, names, X, detail, models["ranker"])
     if models.get("scratch_novelty"):
         f = np.column_stack((f, novelty(q, g)))
+    if models.get("pairwise_placement"):
+        n5, pairwise_fields = v26_pairwise.placement_inputs(models["ranker"], models["preference"], names, X)
+        return predict(models["placement"], n5, np.column_stack((f, pairwise_fields)))
     guesses, probs = predict(models["placement"], n5, f)
     if "preference" in models:
         known = v26_pairwise.ranked_animals(models["ranker"], models["preference"], names, X)

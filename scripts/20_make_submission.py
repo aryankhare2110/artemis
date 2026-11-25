@@ -19,6 +19,7 @@ Run from the repository root:
     python3 scripts/20_make_submission.py v2.5 [--inliers PATH]  # second pseudo-catalogue pass
     python3 scripts/20_make_submission.py v2.6 [--inliers PATH]  # pairwise second-pass reranking
     python3 scripts/20_make_submission.py v2.7 [--inliers PATH] [--sift-dir PATH]  # + scratch novelty
+    python3 scripts/20_make_submission.py v2.8 [--inliers PATH] [--sift-dir PATH]  # pairwise-aware placement
     python3 scripts/20_make_submission.py check submissions/<file>.csv
 
 File names follow the git-tag convention (D-010): sub-NN-vX-YYYY-MM-DD.csv.
@@ -63,6 +64,7 @@ V2_4_FILE = SUBMISSIONS / "sub-11-v2.4-2026-11-25.csv"
 V2_5_FILE = SUBMISSIONS / "sub-12-v2.5-2026-11-25.csv"
 V2_6_FILE = SUBMISSIONS / "sub-13-v2.6-2026-11-26.csv"
 V2_7_FILE = SUBMISSIONS / "sub-14-v2.7-2026-11-26.csv"
+V2_8_FILE = SUBMISSIONS / "sub-15-v2.8-2026-11-26.csv"
 MODELS = ROOT / "models"
 INLIERS = ROOT / "cache" / "sift_inliers_r0.8_t8.npy"   # written by: python3 -m reid.sift_allpairs
 NEW_SHARE = {"hyena": 0.31, "leopard": 0.31}
@@ -503,7 +505,7 @@ def make_v2(inliers: Path = INLIERS, version: str = "v2", sift_dir: Path = DATA_
     SUBMISSIONS.mkdir(exist_ok=True)
     v2.set_version(version)
     out_file = {"v2": V2_FILE, "v2.1": V2_1_FILE, "v2.2": V2_2_FILE, "v2.3": V2_3_FILE,
-                "v2.4": V2_4_FILE, "v2.5": V2_5_FILE, "v2.6": V2_6_FILE, "v2.7": V2_7_FILE}[version]
+                "v2.4": V2_4_FILE, "v2.5": V2_5_FILE, "v2.6": V2_6_FILE, "v2.7": V2_7_FILE, "v2.8": V2_8_FILE}[version]
     train, test = load_tables()
     raw = np.vstack([load_global_features(train.id), load_global_features(test.id)])
     Z = unit_length(raw)
@@ -577,7 +579,7 @@ if __name__ == "__main__":
     ap.add_argument("what", choices=["probe", "probe-hyena", "v1", "v1.4", "v1.5", "v1.6", "v1.7", "v1.8", "v1.9", "v2.0", "v2", "v2.1", "v2.2", "v2.3", "v2.4", *v2.TWO_PASS_VERSIONS, "check"])
     ap.add_argument("path", nargs="?")
     ap.add_argument("--inliers", default=str(INLIERS))
-    ap.add_argument("--sift-dir", type=Path, default=DATA_DIR, help="Raw training and test SIFT directory for v2.7")
+    ap.add_argument("--sift-dir", type=Path, default=DATA_DIR, help="Raw training and test SIFT directory for v2.7 and v2.8")
     a = ap.parse_args()
     if a.what == "check":
         ok = check(Path(a.path).resolve())

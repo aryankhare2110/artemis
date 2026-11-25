@@ -163,6 +163,20 @@ submission generation must cover test-to-train and test-to-test pairs.
 
 ---
 
+## 8. v2.8 placement calibrated on pairwise ranks
+
+v2.8 trains the placement model on the final pairwise ordering. Each tuning
+episode gets pairwise scores from rankers fitted on the opposite set of tuning
+episodes. Placement sees five scores and four score gaps in addition to the
+v2.7 features. Its training targets follow the pairwise candidate order.
+
+On the cached thinned ruler, v2.8 scored **0.87441** against **0.87359** for v2.7
+(**+0.00082**). It improved five of ten report splits, with most of the gain
+from one animal half. v2.7 reached **0.86809** on the public leaderboard.
+The v2.8 public score is pending. [Per-split results](../experiments/v28_pairwise_placement_thinned.csv).
+
+---
+
 ## Local train holdout
 
 A second check, carved from **train** (`tr_` ids only) by `scripts/41_make_local_holdout.py`: 1,493 queries, 4,529 gallery photos, 31% new, species mix matched to test. Models fit on gallery labels only; query labels are used after prediction.

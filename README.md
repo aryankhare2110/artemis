@@ -2,7 +2,7 @@
 
 Wildlife Re-Identification (Kaggle, ML course project). The repo name is temporary and will change later.
 
-The [experiment log](notes/EXPERIMENTS.md) covers v2.1 through v2.7, including the second catalogue pass, pairwise reranking, and scratch novelty placement.
+The [experiment log](notes/EXPERIMENTS.md) covers v2.1 through v2.8, including the second catalogue pass, pairwise reranking, and scratch novelty placement.
 
 Earlier v0–v2.0: [notes/PROJECT.md](notes/PROJECT.md). Score protocols and the train holdout: [experiments/README.md](experiments/README.md).
 
@@ -27,11 +27,13 @@ python3 scripts/34_validate_v2.py --version v2.2 --thin-report 3
 python3 scripts/34_validate_v2.py --version v2.5 --thin-report 3
 python3 scripts/34_validate_v2.py --version v2.6 --thin-report 3
 python3 scripts/34_validate_v2.py --version v2.7 --thin-report 3 --sift-dir /path/to/raw-sift
+python3 scripts/34_validate_v2.py --version v2.8 --thin-report 3 --sift-dir /path/to/raw-sift
 python3 scripts/20_make_submission.py v2.1       # sub-08-v2.1
 python3 scripts/20_make_submission.py v2.2       # sub-09-v2.2 (fallback)
 python3 scripts/20_make_submission.py v2.5       # sub-12-v2.5
 python3 scripts/20_make_submission.py v2.6       # sub-13-v2.6
 python3 scripts/20_make_submission.py v2.7  # sub-14-v2.7
+python3 scripts/20_make_submission.py v2.8  # sub-15-v2.8
 python3 scripts/20_make_submission.py check submissions/<file>.csv
 ```
 
@@ -62,6 +64,7 @@ python3 scripts/43_score_local_holdout.py --version v2.2
 | v2.3 | v2.2 with 30 candidates (dropped) | 0.8683 thinned | 0.86 |
 | v2.5 | v2.2 + second pseudo-catalogue pass | **0.8700** thinned | ≈ 0.862 expected |
 | v2.6 | Pairwise known-animal reranking in pass two | **0.87200** thinned | |
-| v2.7 | Pairwise reranking + scratch novelty placement | **0.87359** thinned | |
+| v2.7 | Pairwise reranking + scratch novelty placement | **0.87359** thinned | **0.86809** |
+| v2.8 | Placement calibrated on pairwise candidate ranks | **0.87441** thinned | Pending |
 
 Upload **v2.5 / sub-12-v2.5**; fallback **v2.2 / sub-09-v2.2**. The +0.019 from v2.1 to v2.2 is the re-ranker. The +0.002 from v2.2 to v2.5 is the second catalogue pass. Story: [notes/EXPERIMENTS.md](notes/EXPERIMENTS.md). v2.0 (0.83815 public) is the best earlier line.
