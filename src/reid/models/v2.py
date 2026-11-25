@@ -43,7 +43,7 @@ import lightgbm as lgb
 
 from ..data import NEW
 from ..plda import PLDA
-from . import v1_4_new_rank, v1_7, v2_lda
+from . import v1_4_new_rank, v1_7, v2_lda, v26_pairwise
 
 GAMMA = 0.08
 LINK_SPOTS, LINK_COS, LAM = 10, 0.70, 0.5
@@ -52,6 +52,9 @@ VERSION = "v2.2"
 K_CAND = 20          # v2.3 uses 30 candidates (set by set_version)
 RANKER_SEEDS = [0]   # >1 seed = bag of re-rankers whose scores are averaged
 PASS2 = False        # v2.5: second pass whose pseudo-catalogue comes from pass 1's confident answers
+PAIRWISE = False
+SCRATCH_NOVELTY = False
+TWO_PASS_VERSIONS = ("v2.5", "v2.6", "v2.7")
 PASS2_CONF = 0.8     # placement's P(top-1 is right) needed to join the pass-2 pseudo-catalogue
 PSEUDO_OVERRIDE: dict = {}   # global query row -> animal; replaces the spot-based pseudo set when non-empty
 _MEMO: dict = {}     # (species, query set, catalogue) -> fitted projector / MLP probabilities / PLDA scores
@@ -86,12 +89,14 @@ def _per_animal_max(S, labels, n):
 
 
 def set_version(version: str) -> None:
-    """v2 / v2.1 / v2.2 / v2.3 / v2.4 / v2.5. v2.3 = v2.2 with 30 candidates; v2.4 = v2.2 + cluster blend; v2.5 = second catalogue pass."""
-    global VERSION, K_CAND, BLEND_A, PASS2
-    VERSION = "v2.2" if version in ("v2.4", "v2.5") else version
+    """Set the shortlist, placement, and second-pass settings for a model version."""
+    global VERSION, K_CAND, BLEND_A, PASS2, PAIRWISE, SCRATCH_NOVELTY
+    VERSION = "v2.2" if version == "v2.4" or version in TWO_PASS_VERSIONS else version
     K_CAND = 30 if version == "v2.3" else 20
     BLEND_A = 0.5 if version == "v2.4" else 1.0
-    PASS2 = version == "v2.5"
+    PASS2 = version in TWO_PASS_VERSIONS
+    PAIRWISE = version in ("v2.6", "v2.7")
+    SCRATCH_NOVELTY = version == "v2.7"
 
 
 def _unit(X):
@@ -341,9 +346,11 @@ def _confident(P: Photos, q, g, ranker, placement, thr):
     return {int(r): a for r, a in zip(q[ok], n5[ok, 0])}
 
 
-def fit_v25(P: Photos, splits):
+def fit_v25(P: Photos, splits, *, novelty=None):
     """v2.5. Pass-1 confident sets for the training splits come from v2.2 models fitted on the *other* half of
     the splits (cross-fitting); pass-2 re-ranker and placement are then fitted on pass-2 candidates."""
+    if SCRATCH_NOVELTY and novelty is None:
+        raise ValueError("v2.7 requires scratch novelty features")
     half = len(splits) // 2
     PSEUDO_OVERRIDE.clear()
     pass1 = fit_v22(P, splits)
@@ -363,12 +370,23 @@ def fit_v25(P: Photos, splits):
     feats, labels = [], []
     for i, ((q, g, t), (names, X, _, detail)) in enumerate(zip(splits, cands)):
         n5, f = reranked_features(P, q, g, names, X, detail, first if i < half else second)
+        if SCRATCH_NOVELTY:
+            f = np.column_stack((f, novelty(q, g)))
         feats.append(f)
         labels.append(v1_4_new_rank.training_labels(n5, t))
-    return dict(pass1=pass1, ranker=ranker, placement=fit_placement(np.vstack(feats), np.concatenate(labels)))
+    models = dict(pass1=pass1, ranker=ranker, placement=fit_placement(np.vstack(feats), np.concatenate(labels)))
+    if SCRATCH_NOVELTY:
+        models["scratch_novelty"] = True
+    if PAIRWISE:
+        features = np.concatenate([c[1] for c in cands])
+        answers = np.concatenate([c[2] for c in cands]).astype(bool)
+        models["preference"] = v26_pairwise.fit_preference(ranker, features, answers)
+    return models
 
 
-def predict_v25(P: Photos, q, g, models):
+def predict_v25(P: Photos, q, g, models, *, novelty=None):
+    if models.get("scratch_novelty") and novelty is None:
+        raise ValueError("v2.7 requires scratch novelty features")
     over = _confident(P, q, g, *models["pass1"], PASS2_CONF)
     PSEUDO_OVERRIDE.clear()
     PSEUDO_OVERRIDE.update(over)
@@ -377,7 +395,13 @@ def predict_v25(P: Photos, q, g, models):
     finally:
         PSEUDO_OVERRIDE.clear()
     n5, f = reranked_features(P, q, g, names, X, detail, models["ranker"])
-    return predict(models["placement"], n5, f)
+    if models.get("scratch_novelty"):
+        f = np.column_stack((f, novelty(q, g)))
+    guesses, probs = predict(models["placement"], n5, f)
+    if "preference" in models:
+        known = v26_pairwise.ranked_animals(models["ranker"], models["preference"], names, X)
+        guesses = v1_4_new_rank.make_predictions(known, probs)
+    return guesses, probs
 
 
 def predict_v22(P: Photos, q, g, ranker, placement):

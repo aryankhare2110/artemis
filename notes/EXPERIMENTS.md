@@ -124,6 +124,45 @@ Logs: `nay_thin_v2.5.txt`, `nay_make_v2.5.txt`.
 
 ---
 
+## 6. v2.6 pairwise reranking
+
+v2.6 learns pairwise preferences between the correct animal and strong rivals
+from v2.5's second-pass shortlist. It blends those preferences with the original
+LambdaRank score. The stock placement model chooses the slot for `new_individual`.
+
+On the thinned ruler with rebuilt training SIFT, stock v2.5 scored **0.87100**
+and v2.6 scored **0.87200**, a gain of **0.00100** over 9,118 query instances.
+These are local validation results.
+The [per-split scores](../experiments/v26_pairwise_thinned.csv) use the same rebuilt
+cache for both versions.
+
+---
+
+## 7. v2.7 scratch novelty placement
+
+v2.7 keeps v2.6's known-animal order and adds 52 scratch V8 features to the
+cross-fitted second-pass placement model. They summarize descriptor agreement,
+view and gallery support, verified keypoints, and unlabeled query neighbors.
+On the ruler, the keypoint filter learns from the tuning animal half. The
+submission generator fits it on the provided labeled training set.
+
+| Variant | Weighted MAP@5 | Paired gain |
+|---|---:|---:|
+| Stock v2.5 rerun | 0.87117 | |
+| Scratch novelty inputs | 0.87239 | +0.00122 |
+| Pairwise reranking | 0.87241 | +0.00124 |
+| v2.7, both changes | **0.87359** | **+0.00242** |
+
+v2.7 improved both halves and seven of ten report splits. The combination was
+selected after inspecting the individual transfers on this ruler, so the local
+result is exploratory. See the [per-split results](../experiments/v27_scratch_transfer_thinned.csv).
+
+`--sift-dir` accepts a directory containing the supplied `sift_features_train.npz`
+and, for submission generation, `sift_features_test.npz`. Inlier caches for
+submission generation must cover test-to-train and test-to-test pairs.
+
+---
+
 ## Local train holdout
 
 A second check, carved from **train** (`tr_` ids only) by `scripts/41_make_local_holdout.py`: 1,493 queries, 4,529 gallery photos, 31% new, species mix matched to test. Models fit on gallery labels only; query labels are used after prediction.

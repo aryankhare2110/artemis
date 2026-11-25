@@ -33,6 +33,7 @@ This is the team's single project document. Findings, results and decisions go i
 | `scripts/33_validate_v1_8.py` | v1.8 against v1.7 on the D-021 folds, on both rulers (0.85 and 0.72) |
 | `scripts/58_try_neighbor_rerank.py` | experiment: same-species query-neighbor vote on the saved v1.8 ranking |
 | `scripts/59_try_neighbor_rerank_check.py` | one-seed full-MAP check on 0.72 with v1.7 placement features |
+| `scripts/34_validate_v2.py` | v2-series validation on the 0.72 ruler, including the thinned v2.6 and v2.7 runs |
 | `scripts/34_tune_v1_8.py` | v1.8 settings sweep: placement trees, filter keep fraction, PLDA size |
 | `scripts/35_validate_species_share.py` | v1.8 placement trained on 40% / 24% new (probe 2) vs 31% / 31% (D-034) |
 | `scripts/36_try_last_ideas.py` | hubness (CSLS) inputs, mixed 0.85/0.72 placement training, filtered-spot re-rank (D-035) |
@@ -256,7 +257,9 @@ Validation scores depend on the split, so each one names its setup. "40/60" is t
 | — | `submissions/sub-10-v2.3-2026-11-25.csv` | v2.3: 30 candidates (dropped) | 0.8683 thinned | 0.86 | to do |
 | — | `submissions/sub-12-v2.5-2026-11-25.csv` | v2.5: second pseudo-catalogue pass | **0.8700** thinned | ≈ 0.862 expected | to do |
 
-All seven CSVs are written by `scripts/20_make_submission.py` and checked with `python3 scripts/20_make_submission.py check <file>`. The probe gets one warning, "fewer than 5 labels", which is expected for a probe.
+v2.6 and v2.7 have local validation results in the next section. Their submission CSVs can be generated with the full SIFT cache, including test-image pairs.
+
+Submission CSVs are written by `scripts/20_make_submission.py` and checked with `python3 scripts/20_make_submission.py check <file>`. The probe gets one warning, "fewer than 5 labels", which is expected for a probe.
 
 **How to tag a submission** (D-010). After uploading, tag the commit that holds the code and the CSV, put the public score in the message, and push the tag:
 
@@ -751,6 +754,30 @@ Code: `src/reid/sift_allpairs.py`, `src/reid/models/v2.py`, `scripts/34_validate
 
 ---
 
+### v2.6 and v2.7 on the thinned 0.72 ruler
+
+| Version | Change | Stock v2.5 in the paired run | Weighted MAP@5 | Gain |
+|---|---|---:|---:|---:|
+| v2.6 | Pairwise known-animal reranking in pass two | 0.87100 | **0.87200** | +0.00100 |
+| v2.7 | v2.6 reranking plus scratch V8 features for novelty placement | 0.87117 | **0.87359** | +0.00242 |
+
+Each run covers 9,118 query instances across ten held-out splits. The v2.7
+combination improved both animal halves and seven of ten splits. The combination
+was selected after inspecting the individual transfers on this ruler, so its
+score is exploratory. The [v2.6 results](../experiments/v26_pairwise_thinned.csv)
+and [v2.7 results](../experiments/v27_scratch_transfer_thinned.csv) record the paired scores.
+
+```bash
+python3 scripts/34_validate_v2.py --version v2.6 --thin-report 3
+python3 scripts/34_validate_v2.py --version v2.7 --thin-report 3 --sift-dir /path/to/raw-sift
+```
+
+For a submission CSV, run `scripts/20_make_submission.py` with `v2.6` or
+`v2.7` and the full inlier cache. v2.7 also reads the supplied raw training
+and test SIFT descriptors from `--sift-dir`.
+
+---
+
 ## 5. Decision log
 
 Rules for this log:
@@ -1146,6 +1173,21 @@ Rules for this log:
 - **Alternatives tried and dropped:** bagged re-rankers, prior correction of P(new), cluster-consistent
   calls, opposite-flank evidence, 30 candidates: all within noise of v2.2.
 - **Status:** proposed (team to accept). Fallback: v2.2 (`sub-09`).
+
+---
+
+**D-042 · 2026-11-26 · v2.6 adds pairwise second-pass reranking**
+- **Decision:** Blend pairwise preferences with stock LambdaRank scores for the
+  known candidates. Stock v2.5 placement selects the slot for `new_individual`.
+- **Result:** 0.87200 against 0.87100 on the paired thinned ruler.
+
+**D-043 · 2026-11-26 · v2.7 adds scratch novelty evidence**
+- **Decision:** Add 52 scratch V8 features to the cross-fitted second-pass
+  placement model. The features summarize descriptor agreement, view and gallery
+  support, SIFT evidence, and unlabeled query neighbors. The keypoint filter is
+  fitted on the tuning animal half during validation.
+- **Result:** 0.87359 against 0.87117 on the paired thinned ruler. This is an
+  exploratory local result. A public score is pending.
 
 ---
 

@@ -17,6 +17,8 @@ Run from the repository root:
     python3 scripts/20_make_submission.py v2.2 [--inliers PATH]  # + learned candidate re-ranker (LightGBM)
     python3 scripts/20_make_submission.py v2.3 [--inliers PATH]  # v2.2 with 30 re-ranker candidates
     python3 scripts/20_make_submission.py v2.5 [--inliers PATH]  # second pseudo-catalogue pass
+    python3 scripts/20_make_submission.py v2.6 [--inliers PATH]  # pairwise second-pass reranking
+    python3 scripts/20_make_submission.py v2.7 [--inliers PATH] [--sift-dir PATH]  # + scratch novelty
     python3 scripts/20_make_submission.py check submissions/<file>.csv
 
 File names follow the git-tag convention (D-010): sub-NN-vX-YYYY-MM-DD.csv.
@@ -59,6 +61,8 @@ V2_2_FILE = SUBMISSIONS / "sub-09-v2.2-2026-11-25.csv"
 V2_3_FILE = SUBMISSIONS / "sub-10-v2.3-2026-11-25.csv"
 V2_4_FILE = SUBMISSIONS / "sub-11-v2.4-2026-11-25.csv"
 V2_5_FILE = SUBMISSIONS / "sub-12-v2.5-2026-11-25.csv"
+V2_6_FILE = SUBMISSIONS / "sub-13-v2.6-2026-11-26.csv"
+V2_7_FILE = SUBMISSIONS / "sub-14-v2.7-2026-11-26.csv"
 MODELS = ROOT / "models"
 INLIERS = ROOT / "cache" / "sift_inliers_r0.8_t8.npy"   # written by: python3 -m reid.sift_allpairs
 NEW_SHARE = {"hyena": 0.31, "leopard": 0.31}
@@ -489,7 +493,7 @@ def make_v2_0() -> Path:
     return V2_0_FILE
 
 
-def make_v2(inliers: Path = INLIERS, version: str = "v2") -> Path:
+def make_v2(inliers: Path = INLIERS, version: str = "v2", sift_dir: Path = DATA_DIR) -> Path:
     """Exhaustive spot matching in the ranking, shared query evidence, one placement model.
 
     Model code: src/reid/models/v2.py (validated by scripts/34_validate_v2.py). The inlier
@@ -498,30 +502,41 @@ def make_v2(inliers: Path = INLIERS, version: str = "v2") -> Path:
     """
     SUBMISSIONS.mkdir(exist_ok=True)
     v2.set_version(version)
-    out_file = {"v2": V2_FILE, "v2.1": V2_1_FILE, "v2.2": V2_2_FILE, "v2.3": V2_3_FILE, "v2.4": V2_4_FILE, "v2.5": V2_5_FILE}[version]
+    out_file = {"v2": V2_FILE, "v2.1": V2_1_FILE, "v2.2": V2_2_FILE, "v2.3": V2_3_FILE,
+                "v2.4": V2_4_FILE, "v2.5": V2_5_FILE, "v2.6": V2_6_FILE, "v2.7": V2_7_FILE}[version]
     train, test = load_tables()
-    Z = unit_length(np.vstack([load_global_features(train.id), load_global_features(test.id)]))
+    raw = np.vstack([load_global_features(train.id), load_global_features(test.id)])
+    Z = unit_length(raw)
     n = len(train)
     ids = np.r_[train.identity.to_numpy(), np.full(len(test), None, dtype=object)]
     species = np.r_[train.species.to_numpy(), test.species.to_numpy()]
     views = np.r_[train.viewpoint.fillna("(missing)").to_numpy(), test.viewpoint.fillna("(missing)").to_numpy()]
-    C = np.load(inliers)
+    C = np.load(inliers, mmap_mode="r")
     assert C.shape == (len(Z), len(Z)), C.shape
+    if v2.PAIRWISE and (not C[n:, :n].any() or not C[n:, n:].any()):
+        raise ValueError(f"{version} submissions need the full SIFT cache, including test-image pairs")
     P = v2.Photos(Z, ids, species, views, C)
     groups = near_duplicate_groups(ids[:n], Z[:n], v2.TRAIN_TAU)
 
     q, g = np.arange(n, len(Z)), np.arange(n)      # real catalogue = all of train; queries = all of test
     ranker = None
-    if version in ("v2.2", "v2.3", "v2.4", "v2.5"):
+    models25 = None
+    novelty = None
+    if v2.SCRATCH_NOVELTY:
+        from reid.models.v27_novelty import NoveltyFeatures
+
+        novelty = NoveltyFeatures(train, test, raw, Z, sift_dir, g)
+    del raw
+    if version in ("v2.2", "v2.3", "v2.4", *v2.TWO_PASS_VERSIONS):
         splits = []
         for seed in v2.TRAIN_SEEDS:
             split = make_split(train, groups, seed, new_share=v2.NEW_SHARE)
             splits.append((split.query, split.gallery, split.truth))
         print(f"{version}: fitting re-ranker and placement on {len(splits)} splits", flush=True)
-        if version == "v2.5":
-            models25 = v2.fit_v25(P, splits)
+        if version in v2.TWO_PASS_VERSIONS:
+            models25 = v2.fit_v25(P, splits, novelty=novelty)
             ranker, model = models25["ranker"], models25["placement"]
-            guesses, probabilities = v2.predict_v25(P, q, g, models25)
+            guesses, probabilities = v2.predict_v25(P, q, g, models25, novelty=novelty)
         else:
             ranker, model = v2.fit_v22(P, splits)
             guesses, probabilities = v2.predict_v22(P, q, g, ranker, model)
@@ -547,6 +562,10 @@ def make_v2(inliers: Path = INLIERS, version: str = "v2") -> Path:
                   settings={k: getattr(v2, k) for k in ("GAMMA", "LINK_SPOTS", "LINK_COS", "LAM",
                                                          "PSEUDO_SPOTS", "PSEUDO_MARGIN", "MLP_WEIGHT",
                                                          "TRAIN_TAU", "TRAIN_SEEDS")})
+    if models25 is not None:
+        bundle["two_pass"] = models25
+    if novelty is not None:
+        bundle["keypoint_filter"] = novelty.keypoint_model
     (MODELS / version / "models.pkl").write_bytes(pickle.dumps(bundle))
     np.save(MODELS / version / "test_new_probabilities.npy", probabilities)
     print(f"{version}: fitted models saved to {MODELS / version}")
@@ -555,14 +574,15 @@ def make_v2(inliers: Path = INLIERS, version: str = "v2") -> Path:
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["probe", "probe-hyena", "v1", "v1.4", "v1.5", "v1.6", "v1.7", "v1.8", "v1.9", "v2.0", "v2", "v2.1", "v2.2", "v2.3", "v2.4", "v2.5", "check"])
+    ap.add_argument("what", choices=["probe", "probe-hyena", "v1", "v1.4", "v1.5", "v1.6", "v1.7", "v1.8", "v1.9", "v2.0", "v2", "v2.1", "v2.2", "v2.3", "v2.4", *v2.TWO_PASS_VERSIONS, "check"])
     ap.add_argument("path", nargs="?")
     ap.add_argument("--inliers", default=str(INLIERS))
+    ap.add_argument("--sift-dir", type=Path, default=DATA_DIR, help="Raw training and test SIFT directory for v2.7")
     a = ap.parse_args()
     if a.what == "check":
         ok = check(Path(a.path).resolve())
-    elif a.what in ("v2", "v2.1", "v2.2", "v2.3", "v2.4", "v2.5"):
-        ok = check(make_v2(Path(a.inliers), a.what))
+    elif a.what in ("v2", "v2.1", "v2.2", "v2.3", "v2.4", *v2.TWO_PASS_VERSIONS):
+        ok = check(make_v2(Path(a.inliers), a.what, a.sift_dir))
     else:
         path = {
             "probe": make_probe,
