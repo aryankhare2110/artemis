@@ -2,7 +2,7 @@
 
 Wildlife Re-Identification (Kaggle, ML course project). The repo name is temporary and will change later.
 
-The [experiment log](notes/EXPERIMENTS.md) covers v2.1 through v2.8, including the second catalogue pass, pairwise reranking, and scratch novelty placement.
+The [experiment log](notes/EXPERIMENTS.md) covers v2.1 through v2.9, including the second catalogue pass, pairwise reranking, and scratch novelty placement.
 
 Earlier v0–v2.0: [notes/PROJECT.md](notes/PROJECT.md). Score protocols and the train holdout: [experiments/README.md](experiments/README.md).
 
@@ -28,12 +28,14 @@ python3 scripts/34_validate_v2.py --version v2.5 --thin-report 3
 python3 scripts/34_validate_v2.py --version v2.6 --thin-report 3
 python3 scripts/34_validate_v2.py --version v2.7 --thin-report 3 --sift-dir /path/to/raw-sift
 python3 scripts/34_validate_v2.py --version v2.8 --thin-report 3 --sift-dir /path/to/raw-sift
+python3 scripts/34_validate_v2.py --version v2.9 --thin-report 3 --sift-dir /path/to/raw-sift   # +0.0012 locally
 python3 scripts/20_make_submission.py v2.1       # sub-08-v2.1
 python3 scripts/20_make_submission.py v2.2       # sub-09-v2.2 (fallback)
 python3 scripts/20_make_submission.py v2.5       # sub-12-v2.5
 python3 scripts/20_make_submission.py v2.6       # sub-13-v2.6
 python3 scripts/20_make_submission.py v2.7  # sub-14-v2.7
 python3 scripts/20_make_submission.py v2.8  # sub-16-v2.8
+python3 scripts/20_make_submission.py v2.9  # sub-17-v2.9 (final upload)
 python3 scripts/20_make_submission.py check submissions/<file>.csv
 ```
 
@@ -66,5 +68,6 @@ python3 scripts/43_score_local_holdout.py --version v2.2
 | v2.6 | Pairwise known-animal reranking in pass two | **0.87200** thinned | |
 | v2.7 | Pairwise reranking + scratch novelty placement | **0.87359** thinned | **0.86809** |
 | v2.8 | 80/20 blend of v2.7 and pairwise-aware placement | **0.87383** thinned | **0.87052** |
+| v2.9 | v2.8 + reverse-neighbour re-ranker inputs (CSLS, reverse rank, k-reciprocal, claim, same-flank) | **0.8759** thinned (v2.8 0.8747, same machine) | **0.87308** |
 
-Upload **v2.5 / sub-12-v2.5**; fallback **v2.2 / sub-09-v2.2**. The +0.019 from v2.1 to v2.2 is the re-ranker. The +0.002 from v2.2 to v2.5 is the second catalogue pass. Story: [notes/EXPERIMENTS.md](notes/EXPERIMENTS.md). v2.0 (0.83815 public) is the best earlier line.
+**Final upload (27 Nov): v2.9 / sub-17-v2.9 (0.87308)**; fallback **v2.8 / sub-16-v2.8**. Only the last upload counts. The +0.019 from v2.1 to v2.2 is the re-ranker. The +0.002 from v2.2 to v2.5 is the second catalogue pass. Story: [notes/EXPERIMENTS.md](notes/EXPERIMENTS.md). v2.0 (0.83815 public) is the best earlier line.

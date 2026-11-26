@@ -256,6 +256,10 @@ Validation scores depend on the split, so each one names its setup. "40/60" is t
 | — | `submissions/sub-09-v2.2-2026-11-25.csv` | v2.2: + LightGBM LambdaRank | **0.8676** thinned | unrecorded | to do |
 | — | `submissions/sub-10-v2.3-2026-11-25.csv` | v2.3: 30 candidates (dropped) | 0.8683 thinned | 0.86 | to do |
 | — | `submissions/sub-12-v2.5-2026-11-25.csv` | v2.5: second pseudo-catalogue pass | **0.8700** thinned | ≈ 0.862 expected | to do |
+| — | `submissions/sub-14-v2.7-2026-11-26.csv` | v2.7: pairwise reranking + scratch novelty placement | **0.87359** thinned | **0.86809** | to do |
+| — | (not kept) | v2.8 trial: pairwise-aware placement only (D-044) | 0.87441 thinned | 0.86587 | to do |
+| — | `submissions/sub-16-v2.8-2026-11-26.csv` | v2.8: 80/20 placement blend (D-045) | **0.87383** thinned | **0.87052** | to do |
+| — | `submissions/sub-17-v2.9-2026-11-26.csv` | v2.9: v2.8 + reverse-neighbour re-ranker inputs (D-046) | **0.8759** thinned (v2.8 0.8747, same machine) | **0.87308** | to do |
 
 v2.6 and v2.7 have local validation results in the next section. Their submission CSVs can be generated with the full SIFT cache, including test-image pairs.
 
@@ -1123,7 +1127,7 @@ Rules for this log:
 - **Status:** proposed, then rejected by its own result (v1.8 kept)
 
 **D-035 · 2026-11-25 · v2.0 = v1.8 + hubness inputs + filtered-spot re-rank, placement trained on 0.85 and 0.72 splits; submission #10**
-- **Decision:** `submissions/sub-10-v2.0-2026-11-25.csv`, written by `python3 scripts/20_make_submission.py v2.0` from `src/reid/models/v2_0.py`. **Final upload on 27 Nov: v2.0**, with v1.8 as the fallback.
+- **Decision:** `submissions/sub-10-v2.0-2026-11-25.csv`, written by `python3 scripts/20_make_submission.py v2.0` from `src/reid/models/v2_0.py`. Final upload on 27 Nov: v2.0, with v1.8 as the fallback. *Superseded by D-046.*
 - **Why:** Locally, the test-like ruler (which tracks Kaggle) gains +0.020 / −0.001 and the old ruler −0.001 / −0.003 (`scripts/36_try_last_ideas.py`). Since the rulers disagreed, Kaggle decided: 0.83815 against v1.8's 0.83486. The two files differ on only about 5% of rows, so the +0.003 is suggestive rather than proof, but Kaggle and the test-like ruler point the same way.
 - **Alternatives:** keep v1.8 (consistent on both rulers, 0.003 lower on Kaggle); keep only the filtered re-rank (+0.004 / −0.001 on the test-like ruler, not uploaded).
 - **Status:** proposed (team to accept)
@@ -1215,6 +1219,16 @@ Rules for this log:
 - **Decision:** Combine the v2.7 and pairwise-aware placement probabilities with
   weights 0.80 and 0.20. Use the blended probabilities for the novelty slot.
 - **Result:** 0.87383 local MAP@5 and 0.87052 public MAP@5.
+
+**D-046 · 2026-11-26 · v2.9 = v2.8 + reverse-neighbour re-ranker inputs; final upload**
+- **Decision:** `submissions/sub-17-v2.9-2026-11-26.csv` from `python3 scripts/20_make_submission.py v2.9`. Five inputs
+  per candidate animal for the LambdaRank re-ranker, from the photo scores v2.1 already builds: CSLS-corrected score
+  (v2.0's hubness idea, now in the ranking), reverse rank, k-reciprocal photo count, claim count, same-flank best score.
+  **Final upload on 27 Nov: v2.9**, fallback v2.8 (`sub-16`). Replaces D-035's choice.
+- **Why:** thinned ruler, both versions on the same machine: 0.8751 / 0.8767 vs v2.8's 0.8742 / 0.8752 (+0.0012,
+  better on both halves, known-animal accuracy up). Below the usual +0.002 bar, so it was uploaded as a check:
+  public 0.87308 vs 0.87052 (+0.0026). Local and public agree. Details: `notes/EXPERIMENTS.md` §9.
+- **Status:** proposed (team to accept)
 
 ---
 

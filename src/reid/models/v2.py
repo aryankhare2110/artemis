@@ -29,6 +29,19 @@ per-animal evidence (best raw / LDA cosine, mean of its 3 best photo scores, bes
 #same-side photos, v2.1 score / rank / gap). A LightGBM LambdaRank model (gradient boosting, allowed)
 learned on validation splits of train re-orders them. Placement then runs on the re-ranked list; it is
 trained on splits re-ranked out-of-fold (cross-fitting), so it sees lists like the test's.
+
+v2.9 = v2.8 + reverse-neighbour inputs for every candidate animal (RECIPROCAL), appended after the
+existing re-ranker columns. All are computed from the photo-score matrix S that v2.1 already builds,
+on the query set being ranked (unlabelled test photos at submission time, which the rules allow):
+  csls      best CSLS-corrected photo score 2*S - r_query - r_photo (Lample et al., 2018; v2.0 used it
+            for placement only): r_query = mean of the query's 10 best catalogue scores, r_photo = mean
+            of the catalogue photo's best RECIP_FRAC of query scores. Penalises "hub" animals.
+  rrank     best reverse rank: where this query sits among all queries for the animal's photos, as a
+            fraction of the query count (0 = this query is the photo's closest query).
+  mutual    log(1 + #photos of the animal that are k-reciprocal neighbours of the query: in the query's
+            top MUTUAL_K and the query in the photo's top RECIP_FRAC of queries; Zhong et al., 2017).
+  claim     log(1 + other queries whose current #1 is this animal, relative to an even share).
+  sameside  best photo score using only the animal's photos of the query's flank (-1 if none).
 """
 
 from __future__ import annotations
@@ -55,7 +68,10 @@ PASS2 = False        # v2.5: second pass whose pseudo-catalogue comes from pass 
 PAIRWISE = False
 SCRATCH_NOVELTY = False
 PAIRWISE_PLACEMENT = False
-TWO_PASS_VERSIONS = ("v2.5", "v2.6", "v2.7", "v2.8")
+RECIPROCAL = False   # v2.9: reverse-neighbour candidate inputs (see the docstring)
+RECIP_FEATS = ["csls", "rrank", "mutual", "claim", "sameside"]
+RECIP_FRAC, RECIP_MIN_K, MUTUAL_K = 0.01, 5, 10
+TWO_PASS_VERSIONS = ("v2.5", "v2.6", "v2.7", "v2.8", "v2.9")
 PASS2_CONF = 0.8     # placement's P(top-1 is right) needed to join the pass-2 pseudo-catalogue
 PSEUDO_OVERRIDE: dict = {}   # global query row -> animal; replaces the spot-based pseudo set when non-empty
 _MEMO: dict = {}     # (species, query set, catalogue) -> fitted projector / MLP probabilities / PLDA scores
@@ -91,14 +107,15 @@ def _per_animal_max(S, labels, n):
 
 def set_version(version: str) -> None:
     """Set the shortlist, placement, and second-pass settings for a model version."""
-    global VERSION, K_CAND, BLEND_A, PASS2, PAIRWISE, SCRATCH_NOVELTY, PAIRWISE_PLACEMENT
+    global VERSION, K_CAND, BLEND_A, PASS2, PAIRWISE, SCRATCH_NOVELTY, PAIRWISE_PLACEMENT, RECIPROCAL
     VERSION = "v2.2" if version == "v2.4" or version in TWO_PASS_VERSIONS else version
     K_CAND = 30 if version == "v2.3" else 20
     BLEND_A = 0.5 if version == "v2.4" else 1.0
     PASS2 = version in TWO_PASS_VERSIONS
-    PAIRWISE = version in ("v2.6", "v2.7", "v2.8")
-    SCRATCH_NOVELTY = version in ("v2.7", "v2.8")
-    PAIRWISE_PLACEMENT = version == "v2.8"
+    PAIRWISE = version in ("v2.6", "v2.7", "v2.8", "v2.9")
+    SCRATCH_NOVELTY = version in ("v2.7", "v2.8", "v2.9")
+    PAIRWISE_PLACEMENT = version in ("v2.8", "v2.9")
+    RECIPROCAL = version == "v2.9"
 
 
 def _unit(X):
@@ -229,7 +246,36 @@ def rank_species(P: Photos, q, g, sp="", seed=0):
         ev["nsame"] = _per_animal_sum((qside[:, None] == gside[None, :]).astype(np.float32), labels, n)
         ev["nphot"] = np.broadcast_to(np.bincount(labels, minlength=n).astype(np.float32), (len(q), n))
         ev["final"] = smoothed
+        if RECIPROCAL:
+            ev.update(reciprocal_evidence(S, smoothed, labels, n, qside, gside))
     return animals, smoothed, g, labels, ev
+
+
+def reciprocal_evidence(S, final, labels, n, qside, gside):
+    """v2.9 per-(query, animal) inputs from the photo scores S (q, g) and current animal scores (q, n)."""
+    nq, ng = S.shape
+    S = np.asarray(S, np.float32)
+    kq = min(10, ng)
+    kg = int(min(nq, max(RECIP_MIN_K, round(RECIP_FRAC * nq))))
+    r_query = -np.partition(-S, kq - 1, axis=1)[:, :kq].mean(1)
+    r_photo = -np.partition(-S, kg - 1, axis=0)[:kg].mean(0)
+    csls = _per_animal_max(2 * S - r_query[:, None] - r_photo[None, :], labels, n)
+    rev = np.empty((nq, ng), np.float32)          # rank of each query among all queries, per catalogue photo
+    np.put_along_axis(rev, np.argsort(-S, axis=0, kind="stable"),
+                      np.broadcast_to(np.arange(nq, dtype=np.float32)[:, None], (nq, ng)), axis=0)
+    fwd = np.empty((nq, ng), np.float32)          # rank of each catalogue photo, per query
+    np.put_along_axis(fwd, np.argsort(-S, axis=1, kind="stable"),
+                      np.broadcast_to(np.arange(ng, dtype=np.float32)[None, :], (nq, ng)), axis=1)
+    rrank = -_per_animal_max(-rev / nq, labels, n)
+    mutual = np.log1p(_per_animal_sum(((fwd < MUTUAL_K) & (rev < kg)).astype(np.float32), labels, n))
+    top = np.argmax(final, axis=1)
+    mine = np.zeros((nq, n), np.float32)
+    mine[np.arange(nq), top] = 1
+    claim = np.log1p((np.bincount(top, minlength=n)[None, :] - mine) * n / nq)
+    same = qside[:, None] == gside[None, :]
+    sameside = _per_animal_max(np.where(same, S, np.float32(-1)), labels, n)
+    return dict(csls=csls.astype(np.float32), rrank=rrank.astype(np.float32), mutual=mutual,
+                claim=claim.astype(np.float32), sameside=sameside.astype(np.float32))
 
 
 def candidate_matrix(P: Photos, q, sp, animals, ev):
@@ -238,7 +284,10 @@ def candidate_matrix(P: Photos, q, sp, animals, ev):
     kk = min(K_CAND, A.shape[1])
     top = np.argsort(-A, axis=1)[:, :kk]
     F = np.stack([np.take_along_axis(ev[k], top, axis=1) for k in CAND_FEATS], -1)
-    X = np.zeros((len(q), K_CAND, len(CAND_FEATS) + 6), np.float32)
+    extra = RECIP_FEATS if RECIPROCAL else []
+    X = np.zeros((len(q), K_CAND, len(CAND_FEATS) + 6 + len(extra)), np.float32)
+    if extra:   # appended after the 6 derived columns, so every existing column index is unchanged
+        X[:, :kk, len(CAND_FEATS) + 6:] = np.stack([np.take_along_axis(ev[k], top, axis=1) for k in extra], -1)
     names = np.full((len(q), K_CAND), None, dtype=object)
     names[:, :kk] = animals[top]
     X[:, :kk, :len(CAND_FEATS)] = F

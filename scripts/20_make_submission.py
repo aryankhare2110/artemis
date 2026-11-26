@@ -20,6 +20,7 @@ Run from the repository root:
     python3 scripts/20_make_submission.py v2.6 [--inliers PATH]  # pairwise second-pass reranking
     python3 scripts/20_make_submission.py v2.7 [--inliers PATH] [--sift-dir PATH]  # + scratch novelty
     python3 scripts/20_make_submission.py v2.8 [--inliers PATH] [--sift-dir PATH]  # 80/20 blend of v2.7 and pairwise-aware placement
+    python3 scripts/20_make_submission.py v2.9 [--inliers PATH] [--sift-dir PATH]  # v2.8 + reverse-neighbour re-ranker inputs
     python3 scripts/20_make_submission.py check submissions/<file>.csv
 
 File names follow the git-tag convention (D-010): sub-NN-vX-YYYY-MM-DD.csv.
@@ -65,6 +66,7 @@ V2_5_FILE = SUBMISSIONS / "sub-12-v2.5-2026-11-25.csv"
 V2_6_FILE = SUBMISSIONS / "sub-13-v2.6-2026-11-26.csv"
 V2_7_FILE = SUBMISSIONS / "sub-14-v2.7-2026-11-26.csv"
 V2_8_FILE = SUBMISSIONS / "sub-16-v2.8-2026-11-26.csv"
+V2_9_FILE = SUBMISSIONS / "sub-17-v2.9-2026-11-26.csv"
 MODELS = ROOT / "models"
 INLIERS = ROOT / "cache" / "sift_inliers_r0.8_t8.npy"   # written by: python3 -m reid.sift_allpairs
 NEW_SHARE = {"hyena": 0.31, "leopard": 0.31}
@@ -505,7 +507,7 @@ def make_v2(inliers: Path = INLIERS, version: str = "v2", sift_dir: Path = DATA_
     SUBMISSIONS.mkdir(exist_ok=True)
     v2.set_version(version)
     out_file = {"v2": V2_FILE, "v2.1": V2_1_FILE, "v2.2": V2_2_FILE, "v2.3": V2_3_FILE,
-                "v2.4": V2_4_FILE, "v2.5": V2_5_FILE, "v2.6": V2_6_FILE, "v2.7": V2_7_FILE, "v2.8": V2_8_FILE}[version]
+                "v2.4": V2_4_FILE, "v2.5": V2_5_FILE, "v2.6": V2_6_FILE, "v2.7": V2_7_FILE, "v2.8": V2_8_FILE, "v2.9": V2_9_FILE}[version]
     train, test = load_tables()
     raw = np.vstack([load_global_features(train.id), load_global_features(test.id)])
     Z = unit_length(raw)

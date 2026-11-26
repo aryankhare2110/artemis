@@ -1,4 +1,4 @@
-# Experiment log — v2.1 to v2.5
+# Experiment log — v2.1 to v2.9
 
 Continues `notes/PROJECT.md` §4 (v0–v1.8, then v2 / v2.1). Index: [experiments/README.md](../experiments/README.md).
 
@@ -184,6 +184,48 @@ wins, two losses, and one tie. [Blend results](../experiments/v28_placement_blen
 
 ---
 
+## 9. v2.9 reverse-neighbour inputs for the re-ranker (final upload)
+
+v2.9 = v2.8 plus five inputs for every candidate animal in the LambdaRank re-ranker (both passes). They are all
+computed from the photo-score matrix v2.1 already builds. Nothing else changes. The aim is the largest
+remaining loss: the true animal outside our 4 names, often pushed out by a "hub" animal that looks a bit
+like everything.
+
+| Input | Meaning |
+|---|---|
+| `csls` | best CSLS score 2·s − (query's mean of its 10 best catalogue scores) − (photo's mean of its best 1% of query scores). v2.0 used this for placement only |
+| `rrank` | best reverse rank: where this query sits among all queries for the animal's photos, as a fraction (0 = closest) |
+| `mutual` | log(1 + # of the animal's photos that are k-reciprocal neighbours of the query) |
+| `claim` | log(1 + other queries whose current #1 is this animal, relative to an even share) |
+| `sameside` | best photo score using only the animal's photos of the query's flank (−1 if none) |
+
+The columns are appended after the existing 20, so the pairwise model and every index stay as they were.
+Checked only on synthetic data with a stand-in ranker: it runs end to end and has 25 candidate columns
+instead of 20.
+
+**Result** (2026-11-26; thinned ruler, run on the same Mac for both versions: `experiments/evidence/logs/mac_thin_v2.8.txt`, `mac_thin_v2.9.txt`):
+
+| | A→B | B→A | Mean | Known (A→B / B→A) | New (A→B / B→A) |
+|---|---:|---:|---:|---:|---:|
+| v2.8 | 0.8742 | 0.8752 | 0.8747 | 0.841 / 0.832 | 0.950 / 0.960 |
+| v2.9 | 0.8751 | 0.8767 | 0.8759 | 0.844 / 0.833 | 0.948 / 0.963 |
+| Change | +0.0009 | +0.0015 | **+0.0012** | +0.003 / +0.001 | −0.002 / +0.003 |
+
+Better on both halves, and known animals improve as intended, but the gain is below the +0.002 bar on both,
+the same size as the v2.6–v2.8 steps. It was uploaded anyway as a check (`submissions/sub-17-v2.9-2026-11-26.csv`,
+built on the Mac, log `mac_make_v2.9.txt`; 99 of 2,791 first guesses differ from v2.8, `new_individual` first for
+38.2%). **Public: 0.87308**, against v2.8's 0.87052 (+0.0026). Local and public agree in direction, so **v2.9 is the
+final upload; v2.8 is the fallback** (D-046). (v2.8 here scores 0.8747 vs 0.87383 on the teammates' machines: library versions differ,
+which is why both versions were rerun side by side.)
+
+```bash
+python3 scripts/34_validate_v2.py --version v2.9 --thin-report 3 --sift-dir /path/to/raw-sift
+```
+
+`python3 scripts/20_make_submission.py v2.9` writes `submissions/sub-17-v2.9-2026-11-26.csv`.
+
+---
+
 ## Local train holdout
 
 A second check, carved from **train** (`tr_` ids only) by `scripts/41_make_local_holdout.py`: 1,493 queries, 4,529 gallery photos, 31% new, species mix matched to test. Models fit on gallery labels only; query labels are used after prediction.
@@ -200,4 +242,5 @@ Same ordering as the thinned ruler (v2.2 > v2.3 > v2.1). Details: [H001–H004](
 
 ## What to upload
 
-**v2.5 / sub-12**, fallback **v2.2 / sub-09**.
+**v2.9 / sub-17** (0.87308 public) as the last upload before the deadline; fallback **v2.8 / sub-16** (0.87052).
+Only the final submission counts, so nothing is uploaded after it.
