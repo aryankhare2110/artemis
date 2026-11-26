@@ -163,17 +163,24 @@ submission generation must cover test-to-train and test-to-test pairs.
 
 ---
 
-## 8. v2.8 placement calibrated on pairwise ranks
+## 8. v2.8 placement probability blend
 
-v2.8 trains the placement model on the final pairwise ordering. Each tuning
+The pairwise-aware placement head trains on the final pairwise ordering. Each tuning
 episode gets pairwise scores from rankers fitted on the opposite set of tuning
 episodes. Placement sees five scores and four score gaps in addition to the
 v2.7 features. Its training targets follow the pairwise candidate order.
 
-On the cached thinned ruler, v2.8 scored **0.87441** against **0.87359** for v2.7
+On the cached thinned ruler, the placement-only trial scored **0.87441** against **0.87359** for v2.7
 (**+0.00082**). It improved five of ten report splits, with most of the gain
 from one animal half. v2.7 reached **0.86809** on the public leaderboard.
-The v2.8 public score is pending. [Per-split results](../experiments/v28_pairwise_placement_thinned.csv).
+The placement-only trial scored **0.86587** publicly. [Per-split results](../experiments/v28_pairwise_placement_thinned.csv).
+
+The released v2.8 averages the placement probabilities from v2.7 (80%) and the
+pairwise-aware head (20%). The resulting probabilities select the slot for
+new_individual by expected MAP@5. The four known-animal guesses keep their v2.7
+order. The blend moved new_individual on 17 of 2,791 test rows and scored **0.87052**
+publicly. Local weighted MAP@5 was **0.87383** versus **0.87359**, with seven split
+wins, two losses, and one tie. [Blend results](../experiments/v28_placement_blend_thinned.csv).
 
 ---
 

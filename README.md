@@ -33,7 +33,7 @@ python3 scripts/20_make_submission.py v2.2       # sub-09-v2.2 (fallback)
 python3 scripts/20_make_submission.py v2.5       # sub-12-v2.5
 python3 scripts/20_make_submission.py v2.6       # sub-13-v2.6
 python3 scripts/20_make_submission.py v2.7  # sub-14-v2.7
-python3 scripts/20_make_submission.py v2.8  # sub-15-v2.8
+python3 scripts/20_make_submission.py v2.8  # sub-16-v2.8
 python3 scripts/20_make_submission.py check submissions/<file>.csv
 ```
 
@@ -65,6 +65,6 @@ python3 scripts/43_score_local_holdout.py --version v2.2
 | v2.5 | v2.2 + second pseudo-catalogue pass | **0.8700** thinned | ≈ 0.862 expected |
 | v2.6 | Pairwise known-animal reranking in pass two | **0.87200** thinned | |
 | v2.7 | Pairwise reranking + scratch novelty placement | **0.87359** thinned | **0.86809** |
-| v2.8 | Placement calibrated on pairwise candidate ranks | **0.87441** thinned | Pending |
+| v2.8 | 80/20 blend of v2.7 and pairwise-aware placement | **0.87383** thinned | **0.87052** |
 
 Upload **v2.5 / sub-12-v2.5**; fallback **v2.2 / sub-09-v2.2**. The +0.019 from v2.1 to v2.2 is the re-ranker. The +0.002 from v2.2 to v2.5 is the second catalogue pass. Story: [notes/EXPERIMENTS.md](notes/EXPERIMENTS.md). v2.0 (0.83815 public) is the best earlier line.

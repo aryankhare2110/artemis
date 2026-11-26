@@ -378,6 +378,7 @@ def fit_v25(P: Photos, splits, *, novelty=None):
     if PAIRWISE_PLACEMENT:
         first_preference = fit_candidate_preferences(first, cands[half:])
         second_preference = fit_candidate_preferences(second, cands[:half])
+        baseline_features, baseline_labels = [], []
     feats, labels = [], []
     for i, ((q, g, t), (names, X, _, detail)) in enumerate(zip(splits, cands)):
         held_ranker = first if i < half else second
@@ -385,6 +386,8 @@ def fit_v25(P: Photos, splits, *, novelty=None):
         if SCRATCH_NOVELTY:
             f = np.column_stack((f, novelty(q, g)))
         if PAIRWISE_PLACEMENT:
+            baseline_features.append(f)
+            baseline_labels.append(v1_4_new_rank.training_labels(n5, t))
             held_preference = first_preference if i < half else second_preference
             n5, pairwise_fields = v26_pairwise.placement_inputs(held_ranker, held_preference, names, X)
             f = np.column_stack((f, pairwise_fields))
@@ -397,7 +400,13 @@ def fit_v25(P: Photos, splits, *, novelty=None):
         models["preference"] = fit_candidate_preferences(ranker, cands)
     if PAIRWISE_PLACEMENT:
         models["pairwise_placement"] = True
+        models["baseline_placement"] = fit_placement(np.vstack(baseline_features), np.concatenate(baseline_labels))
     return models
+
+
+def blend_placement_probabilities(baseline, pairwise):
+    """v2.8 blends v2.7's placement probabilities with the pairwise-aware head."""
+    return 0.80 * baseline + 0.20 * pairwise
 
 
 def predict_v25(P: Photos, q, g, models, *, novelty=None):
@@ -415,7 +424,13 @@ def predict_v25(P: Photos, q, g, models, *, novelty=None):
         f = np.column_stack((f, novelty(q, g)))
     if models.get("pairwise_placement"):
         n5, pairwise_fields = v26_pairwise.placement_inputs(models["ranker"], models["preference"], names, X)
-        return predict(models["placement"], n5, np.column_stack((f, pairwise_fields)))
+        guesses, pairwise = predict(models["placement"], n5, np.column_stack((f, pairwise_fields)))
+        baseline_model = models.get("baseline_placement")
+        if baseline_model is None:
+            return guesses, pairwise
+        _, baseline = predict(baseline_model, n5, f)
+        probs = blend_placement_probabilities(baseline, pairwise)
+        return v1_4_new_rank.make_predictions(n5, probs), probs
     guesses, probs = predict(models["placement"], n5, f)
     if "preference" in models:
         known = v26_pairwise.ranked_animals(models["ranker"], models["preference"], names, X)

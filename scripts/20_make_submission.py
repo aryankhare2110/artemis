@@ -19,7 +19,7 @@ Run from the repository root:
     python3 scripts/20_make_submission.py v2.5 [--inliers PATH]  # second pseudo-catalogue pass
     python3 scripts/20_make_submission.py v2.6 [--inliers PATH]  # pairwise second-pass reranking
     python3 scripts/20_make_submission.py v2.7 [--inliers PATH] [--sift-dir PATH]  # + scratch novelty
-    python3 scripts/20_make_submission.py v2.8 [--inliers PATH] [--sift-dir PATH]  # pairwise-aware placement
+    python3 scripts/20_make_submission.py v2.8 [--inliers PATH] [--sift-dir PATH]  # 80/20 blend of v2.7 and pairwise-aware placement
     python3 scripts/20_make_submission.py check submissions/<file>.csv
 
 File names follow the git-tag convention (D-010): sub-NN-vX-YYYY-MM-DD.csv.
@@ -64,7 +64,7 @@ V2_4_FILE = SUBMISSIONS / "sub-11-v2.4-2026-11-25.csv"
 V2_5_FILE = SUBMISSIONS / "sub-12-v2.5-2026-11-25.csv"
 V2_6_FILE = SUBMISSIONS / "sub-13-v2.6-2026-11-26.csv"
 V2_7_FILE = SUBMISSIONS / "sub-14-v2.7-2026-11-26.csv"
-V2_8_FILE = SUBMISSIONS / "sub-15-v2.8-2026-11-26.csv"
+V2_8_FILE = SUBMISSIONS / "sub-16-v2.8-2026-11-26.csv"
 MODELS = ROOT / "models"
 INLIERS = ROOT / "cache" / "sift_inliers_r0.8_t8.npy"   # written by: python3 -m reid.sift_allpairs
 NEW_SHARE = {"hyena": 0.31, "leopard": 0.31}
