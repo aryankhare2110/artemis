@@ -74,6 +74,16 @@ compatible bundles automatically. Time a full run on the supplied public test in
 The inference run also needs the competition descriptors and any matching SIFT
 cache. Model bundles do not contain the test-image match scores.
 
+### Kaggle notebooks
+
+- [Report notebook](notebooks/report_notebook.ipynb) covers the selected versions,
+  analysis, and training/inference workflow.
+- [Last submission notebook](notebooks/last_submission_notebook.ipynb) runs v2.13
+  in inference-only mode and writes /kaggle/working/submission.csv. Attach the
+  competition data, a compatible v2.13 model bundle, and the full SIFT inlier
+  matrix for the same train and test rows. The notebook discovers those inputs
+  automatically when there is one match for each.
+
 ## Results
 
 | Version | What it is | Local / thinned MAP@5 | Kaggle public |
