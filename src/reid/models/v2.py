@@ -94,6 +94,7 @@ class Photos:
     def __init__(self, Z, ids, species, views, C):
         self.Z, self.ids, self.species, self.views, self.C = Z, ids, species, views, C
         self.logC = None
+        self.catalogue = {}
 
     def log_spots(self, rows, cols):
         return np.log1p(self.C[np.ix_(rows, cols)].astype(np.float32))
@@ -155,9 +156,42 @@ def _per_animal_sum(M, labels, n):
     return out
 
 
+def _fit_gallery_mlp(Zg, identities, seed):
+    pca = PCA(MLP_PCA, random_state=seed).fit(Zg)
+    with np.errstate(all="ignore"):
+        mlp = MLPClassifier((MLP_HIDDEN,), alpha=MLP_L2, max_iter=300, random_state=seed).fit(
+            _unit(pca.transform(Zg)), identities)
+    return pca, mlp
+
+
+def fit_catalogue(P: Photos, gallery):
+    """Fit the deployment transforms on the labelled gallery alone."""
+    catalogue = {}
+    for sp in np.unique(P.species[gallery]):
+        g = gallery[P.species[gallery] == sp]
+        g = g[np.argsort(P.ids[g], kind="stable")]
+        Zg, ids = P.Z[g], P.ids[g]
+        fitted = dict(rows=g, projector=v2_lda.SpeciesProjector(512, 128).fit(Zg, ids),
+                      plda=PLDA().fit(Zg, ids))
+        if VERSION != "v2":
+            fitted["pca"], fitted["mlp"] = _fit_gallery_mlp(Zg, ids, 0)
+        catalogue[sp] = fitted
+    return catalogue
+
+
+def _catalogue_for(P, g):
+    if not P.catalogue:
+        return None
+    fitted = P.catalogue[P.species[g[0]]]
+    if not np.array_equal(fitted["rows"], g):
+        raise ValueError("The saved catalogue does not match the inference gallery.")
+    return fitted
+
+
 def _plda(P: Photos, qrows, g, n_animals):
     """Side-enrolled PLDA log-likelihood ratio per animal, plus per-(animal, side) scores and counts."""
-    model = PLDA().fit(P.Z[g], P.ids[g])
+    saved = _catalogue_for(P, g)
+    model = saved["plda"] if saved is not None else PLDA().fit(P.Z[g], P.ids[g])
     Tq, Tg = model.transform(P.Z[qrows]), model.transform(P.Z[g])
     keys = np.array([f"{a}|{SIDE.get(v, 'O')}" for a, v in zip(P.ids[g], P.views[g])])
     sub, inv = np.unique(keys, return_inverse=True)        # sorted by animal, then side
@@ -182,8 +216,10 @@ def rank_species(P: Photos, q, g, sp="", seed=0):
     n = len(animals)
     key = (sp, len(q), int(q.sum()), len(g), int(g.sum()), seed)
     memo = _MEMO.setdefault(key, {})
+    saved = _catalogue_for(P, g)
     if "proj" not in memo:
-        memo["proj"] = v2_lda.SpeciesProjector(512, 128).fit(P.Z[g], P.ids[g])
+        memo["proj"] = (saved["projector"] if saved is not None
+                        else v2_lda.SpeciesProjector(512, 128).fit(P.Z[g], P.ids[g]))
     proj = memo["proj"]
     Zq, Zg = P.Z[q], P.Z[g]
     Pq, Pg = proj.transform(Zq), proj.transform(Zg)
@@ -215,10 +251,9 @@ def rank_species(P: Photos, q, g, sp="", seed=0):
         A = np.maximum(A, pseudo)
         # MLP blend
         if "mlp" not in memo:
-            pca = PCA(MLP_PCA, random_state=seed).fit(Zg)
+            pca, mlp = ((saved["pca"], saved["mlp"]) if saved is not None
+                        else _fit_gallery_mlp(Zg, P.ids[g], seed))
             with np.errstate(all="ignore"):
-                mlp = MLPClassifier((MLP_HIDDEN,), alpha=MLP_L2, max_iter=300, random_state=seed).fit(
-                    _unit(pca.transform(Zg)), P.ids[g])
                 memo.update(pca=pca, mlp=mlp, prob=mlp.predict_proba(_unit(pca.transform(Zq))))
         pca, mlp, prob = memo["pca"], memo["mlp"], memo["prob"]
         assert np.array_equal(mlp.classes_, animals)

@@ -46,7 +46,9 @@ def extra_features(ranker, names, query_X, query_species, query_image_ids, galle
                  + v1_7.LDA_ALPHA * cosine(query_P[qi], ranker.gallery_P[g]))
 
         # PLDA, one identity per (animal, side); an animal's score is its best side
-        model = PLDA(pca_dim=PLDA_DIM).fit(ranker.gallery_X[g], ranker.gallery_ids[g])
+        fitted = getattr(ranker, "fitted_plda", None)
+        model = (fitted[sp] if fitted is not None
+                 else PLDA(pca_dim=PLDA_DIM).fit(ranker.gallery_X[g], ranker.gallery_ids[g]))
         Tq, Tg = model.transform(query_X[qi]), model.transform(ranker.gallery_X[g])
         keys = np.array([f"{a}|{s}" for a, s in zip(ranker.gallery_ids[g], side[g])])
         sub, inv = np.unique(keys, return_inverse=True)

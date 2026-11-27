@@ -47,13 +47,12 @@ def columns(*arrays):
     return np.stack(arrays, axis=-1).astype(np.float32)
 
 
-def metric_features(x_gallery, x_query, group, counts):
+def fit_metric_projection(x_gallery, group, counts):
     """Learn a regularized discriminant projection from the labeled gallery."""
     dimension = min(320, x_gallery.shape[0] - 1, x_gallery.shape[1])
     pca = PCA(n_components=dimension, svd_solver="randomized", random_state=10, iterated_power=3)
     pca.fit(x_gallery)
     gallery = pca.transform(x_gallery)
-    query = pca.transform(x_query)
     means = np.zeros((len(counts), dimension), dtype=gallery.dtype)
     np.add.at(means, group, gallery)
     means /= counts[:, None]
@@ -72,10 +71,15 @@ def metric_features(x_gallery, x_query, group, counts):
     strengths = np.maximum(separation[selected], 0)
     scaling = (strengths / (strengths + 0.5)) ** 0.25
     projection = (whitening @ directions[:, selected]) * scaling
-    return normalize(gallery @ projection), normalize(query @ projection)
+    return pca, projection
 
 
-def retrieval(images, features, gallery, query, *, evidence, shortlist):
+def metric_features(x_gallery, x_query, group, counts, fitted=None):
+    pca, projection = fitted if fitted is not None else fit_metric_projection(x_gallery, group, counts)
+    return normalize(pca.transform(x_gallery) @ projection), normalize(pca.transform(x_query) @ projection)
+
+
+def retrieval(images, features, gallery, query, *, evidence, shortlist, metric=None):
     labels = images["identity"].to_numpy()
     views = images["viewpoint"].to_numpy()
     gallery = gallery[np.argsort(labels[gallery], kind="stable")]
@@ -87,7 +91,7 @@ def retrieval(images, features, gallery, query, *, evidence, shortlist):
     raw = x_query @ x_gallery.T
     raw_identity = np.maximum.reduceat(raw, starts, axis=1)
     raw_top = top_columns(raw_identity, 5)
-    met_gallery, met_query = metric_features(x_gallery, x_query, group, counts)
+    met_gallery, met_query = metric_features(x_gallery, x_query, group, counts, metric)
     metric = met_query @ met_gallery.T
     metric_identity = np.maximum.reduceat(metric, starts, axis=1)
     fused = 0.58 * raw + 0.42 * metric
@@ -312,17 +316,22 @@ class SiftEvidence:
         }
 
 
-def gallery_matrices(x_gallery, x_query, starts, counts):
+def fit_gallery_matrices(x_gallery, starts, counts):
     group = np.repeat(np.arange(len(counts)), counts)
     plda = PLDA(pca_dim=128, shrink=0.12).fit(x_gallery, group)
-    z_gallery, z_query = plda.transform(x_gallery), plda.transform(x_query)
+    z_gallery = plda.transform(x_gallery)
     mean = np.add.reduceat(z_gallery, starts, axis=0) / counts[:, None]
-    likelihood = plda.llr(z_query, mean, counts).astype(np.float32)
-    p_gallery, p_query = plda.pca.transform(x_gallery), plda.pca.transform(x_query)
+    p_gallery = plda.pca.transform(x_gallery)
     ridge_fit = p_gallery.T @ p_gallery + 0.65 * np.eye(p_gallery.shape[1], dtype=np.float32)
     class_sum = np.add.reduceat(p_gallery, starts, axis=0).T / np.sqrt(counts)
     coefficients = solve(ridge_fit, class_sum.astype(np.float32), assume_a="pos")
-    return likelihood, p_query @ coefficients
+    return plda, mean, coefficients
+
+
+def gallery_matrices(x_gallery, x_query, starts, counts, fitted=None):
+    plda, mean, coefficients = fitted if fitted is not None else fit_gallery_matrices(x_gallery, starts, counts)
+    likelihood = plda.llr(plda.transform(x_query), mean, counts).astype(np.float32)
+    return likelihood, plda.pca.transform(x_query) @ coefficients
 
 
 def gallery_candidate_features(likelihood, ridge, candidates):
@@ -339,17 +348,22 @@ def gallery_candidate_features(likelihood, ridge, candidates):
     }
 
 
-def classifier_scores(x_gallery, x_query, gallery_labels):
+def fit_gallery_classifier(x_gallery, gallery_labels):
     classes, labels, counts = np.unique(gallery_labels, return_inverse=True, return_counts=True)
     pca = PCA(n_components=min(128, len(x_gallery) - 1), svd_solver="randomized", random_state=31)
     pca.fit(x_gallery)
     p_gallery = normalize(pca.transform(x_gallery)) * 6
-    p_query = normalize(pca.transform(x_query)) * 6
     classifier = MLPClassifier(hidden_layer_sizes=(160,), alpha=0.005, batch_size=128,
                                learning_rate_init=0.003, max_iter=75, random_state=33)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", ConvergenceWarning)
         classifier.fit(p_gallery, labels, sample_weight=counts[labels] ** -0.35 * np.mean(counts) ** 0.35)
+    return classes, pca, classifier
+
+
+def classifier_scores(x_gallery, x_query, gallery_labels, fitted=None):
+    classes, pca, classifier = fitted if fitted is not None else fit_gallery_classifier(x_gallery, gallery_labels)
+    p_query = normalize(pca.transform(x_query)) * 6
     scores = np.log(np.maximum(classifier.predict_proba(p_query), 1e-9))
     return classes, scores
 
@@ -459,29 +473,33 @@ def diversify(fused, likelihood, ridge, classifier, query_features):
 
 
 class RescueSelection:
-    def __init__(self, images, features):
+    def __init__(self, images, features, fitted):
+        self.fitted = fitted
         self.identity = images.identity.to_numpy()
         self.features = features
 
     def __call__(self, query, gallery, identities, starts, counts, fused):
         x_gallery, x_query = self.features[gallery], self.features[query]
-        self.likelihood, self.ridge = gallery_matrices(x_gallery, x_query, starts, counts)
-        self.classes, self.logits = classifier_scores(x_gallery, x_query, self.identity[gallery])
+        self.likelihood, self.ridge = gallery_matrices(x_gallery, x_query, starts, counts, self.fitted.get("plda"))
+        self.classes, self.logits = classifier_scores(x_gallery, x_query, self.identity[gallery], self.fitted.get("classifier"))
         if not np.array_equal(self.classes, identities):
             raise ValueError("Gallery model identity columns do not match retrieval.")
         return diversify(fused, self.likelihood, self.ridge, self.logits, x_query)
 
 
-def rescue_features(images, features, gallery, query, evidence):
+def rescue_features(images, features, gallery, query, evidence, fitted=None):
+    fitted = fitted or {}
     identity = images.identity.to_numpy()
-    selection = RescueSelection(images, features)
+    if fitted and not np.array_equal(fitted["rows"], gallery[np.argsort(identity[gallery], kind="stable")]):
+        raise ValueError("The saved novelty catalogue does not match the inference gallery.")
+    selection = RescueSelection(images, features, fitted)
 
     def include_scores(query, gallery, q_view, g_view, fused, candidates, starts, counts):
         base = evidence(query, gallery, q_view, g_view, fused, candidates, starts, counts)
         base.update(gallery_candidate_features(selection.likelihood, selection.ridge, candidates))
         return base
 
-    feed = retrieval(images, features, gallery, query, evidence=include_scores, shortlist=selection)
+    feed = retrieval(images, features, gallery, query, evidence=include_scores, shortlist=selection, metric=fitted.get("metric"))
     feed.update(classifier_candidate_features(selection.classes, selection.logits, feed["labels"]))
     feed.update(peer_evidence(features, query, feed["labels"], identity[gallery], feed["candidates"],
                               feed["sift_candidates"], evidence))
@@ -525,14 +543,30 @@ class NoveltyFeatures:
             keypoint_model = train_filter(filter_rows, unit[:len(train)], ids, train.species.to_numpy(),
                                           groups, train.id.to_numpy(), keypoints)
         self.keypoint_model = keypoint_model
+        self.catalogue = {}
         image_ids = images.id.to_numpy()
         self.evidence = FilteredNoveltyEvidence(SiftEvidence(image_ids, keypoints),
                                                 SiftEvidence(image_ids, FilteredCache(keypoint_model, keypoints)))
+
+    def fit_catalogue(self, gallery):
+        identity = self.images.identity.to_numpy()
+        fitted = {}
+        for sp in np.unique(self.species[gallery]):
+            g = gallery[self.species[gallery] == sp]
+            g = g[np.argsort(identity[g], kind="stable")]
+            _, starts, counts = np.unique(identity[g], return_index=True, return_counts=True)
+            group = np.repeat(np.arange(len(counts)), counts)
+            x = self.features[g]
+            fitted[sp] = dict(rows=g, metric=fit_metric_projection(x, group, counts),
+                              plda=fit_gallery_matrices(x, starts, counts),
+                              classifier=fit_gallery_classifier(x, identity[g]))
+        return fitted
 
     def __call__(self, q, g):
         result = np.empty((len(q), 52), dtype=np.float32)
         for sp in np.unique(self.species[q]):
             rows = np.flatnonzero(self.species[q] == sp)
             gallery = g[self.species[g] == sp]
-            result[rows] = rescue_features(self.images, self.features, gallery, q[rows], self.evidence)
+            fitted = self.catalogue[sp] if self.catalogue else None
+            result[rows] = rescue_features(self.images, self.features, gallery, q[rows], self.evidence, fitted)
         return result

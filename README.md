@@ -48,6 +48,31 @@ python3 scripts/41_make_local_holdout.py         # already committed under local
 python3 scripts/43_score_local_holdout.py --version v2.2
 ```
 
+## Reuse fitted models
+
+Every model version supported by the submission command saves a bundle at
+`models/<version>/models.pkl` before writing the CSV. Later runs reuse a bundle
+when the version, implementation, training data, and library versions match.
+Older bundles lack some fitted gallery transforms and are rebuilt once.
+
+```bash
+python scripts/20_make_submission.py v2.8
+python scripts/20_make_submission.py v2.8 --mode train
+python scripts/20_make_submission.py v2.8 --mode infer --models-dir /path/to/models
+```
+
+The default mode fits when needed and then predicts. `--mode train` writes a
+bundle only. `--mode infer` requires a compatible bundle and skips fitting.
+Only load trusted model files. The v1 nearest-neighbour bundle stores its normalized
+labelled gallery. The two leaderboard probes generate fixed guesses and have no model bundle.
+
+For Kaggle, use the same notebook revision in training and inference. Save the
+training run with the model folder under `/kaggle/working/models`, then attach
+that notebook's output as an input to the inference copy. The notebook finds
+compatible bundles automatically. Time a full run on the supplied public test inputs.
+The inference run also needs the competition descriptors and any matching SIFT
+cache. Model bundles do not contain the test-image match scores.
+
 ## Results
 
 | Version | What it is | Local / thinned MAP@5 | Kaggle public |
