@@ -1,0 +1,3 @@
+validating v2.10, inliers /Users/aryankhare/Projects/ml-project-implementation/cache/sift_inliers_r0.8_t8.npy, tau 0.72, 10 tune seeds, thin report 3 / tune 0
+A->B: weighted MAP@5 0.8748 ± 0.0110 | known 0.843 new 0.947 [1161s]
+(stopped by hand after A->B: below v2.9 on that half, so it cannot pass)

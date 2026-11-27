@@ -260,6 +260,8 @@ Validation scores depend on the split, so each one names its setup. "40/60" is t
 | — | (not kept) | v2.8 trial: pairwise-aware placement only (D-044) | 0.87441 thinned | 0.86587 | to do |
 | — | `submissions/sub-16-v2.8-2026-11-26.csv` | v2.8: 80/20 placement blend (D-045) | **0.87383** thinned | **0.87052** | to do |
 | — | `submissions/sub-17-v2.9-2026-11-26.csv` | v2.9: v2.8 + reverse-neighbour re-ranker inputs (D-046) | **0.8759** thinned (v2.8 0.8747, same machine) | **0.87308** | to do |
+| — | `submissions/sub-18-v2.12-2026-11-27.csv` | v2.12: v2.9 + spot distinctiveness (not uploaded) | 0.8763 thinned | — | — |
+| — | `submissions/sub-19-v2.13-2026-11-27.csv` | v2.13: v2.12 + within-class covariance whitening (D-047) | **0.8776** thinned | **0.87717** | to do |
 
 v2.6 and v2.7 have local validation results in the next section. Their submission CSVs can be generated with the full SIFT cache, including test-image pairs.
 
@@ -1228,6 +1230,14 @@ Rules for this log:
 - **Why:** thinned ruler, both versions on the same machine: 0.8751 / 0.8767 vs v2.8's 0.8742 / 0.8752 (+0.0012,
   better on both halves, known-animal accuracy up). Below the usual +0.002 bar, so it was uploaded as a check:
   public 0.87308 vs 0.87052 (+0.0026). Local and public agree. Details: `notes/EXPERIMENTS.md` §9.
+- **Status:** proposed (team to accept). *Superseded by D-047.*
+
+**D-047 · 2026-11-27 · v2.13 is the final upload; the report shows v1 → v2.1 → v2.13**
+- **Decision:** final Kaggle upload `submissions/sub-19-v2.13-2026-11-27.csv` (v2.12's spot distinctiveness + within-class
+  covariance whitening). The report notebook regenerates three models: Model 1 baseline (v1), Model 2 evidence fusion
+  (v2.1), Model 3 learned re-ranking (v2.13), via the trimmed runner `scripts/61_make_report_models.py`.
+- **Why:** thinned ruler 0.8776 vs v2.9's 0.8747–0.8759; public 0.87717 vs 0.87308. v2.13 builds directly on v2.1's code,
+  so the three models form one line; each step fixes the previous model's main error (`notes/EXPERIMENTS.md` §12).
 - **Status:** proposed (team to accept)
 
 ---

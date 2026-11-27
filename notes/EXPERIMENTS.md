@@ -321,7 +321,7 @@ Same ordering as the thinned ruler (v2.2 > v2.3 > v2.1). Details: [H001–H004](
 
 ## What to upload
 
-**v2.9 / sub-17** (0.87308 public) as the last upload before the deadline; fallback **v2.8 / sub-16** (0.87052).
+**v2.13 / sub-19** (0.87717 public) as the last upload before the deadline; fallback **v2.9 / sub-17** (0.87308).
 Only the final submission counts, so nothing is uploaded after it.
 
 ---
