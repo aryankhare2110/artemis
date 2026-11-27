@@ -226,6 +226,85 @@ python3 scripts/34_validate_v2.py --version v2.9 --thin-report 3 --sift-dir /pat
 
 ---
 
+## 10. v2.10 bag of augmented MLPs (dropped)
+
+v2.10 = v2.9 + one more re-ranker input, `mlpbag`: the averaged probability from 3 MLPs (PCA 256 → 1,024 units, as in
+the existing MLP), each trained on the catalogue photos plus one noise-augmented copy of each (Gaussian noise 0.02
+per PCA dimension, re-normalised). This tests "several MLPs + augmentation" (we only have the 2,152 numbers, so
+augmentation is in that space). Code: `MLP_BAG` in `src/reid/models/v2.py`, off except for `v2.10`.
+
+| A→B | MAP@5 | Known | New |
+|---|---:|---:|---:|
+| v2.9 | 0.8751 | 0.844 | 0.948 |
+| v2.10 | 0.8748 | 0.843 | 0.947 |
+
+−0.0003 on the first half, so it cannot be better on both; the run was stopped there
+(`experiments/evidence/logs/mac_thin_v2.10.txt`). Same result as v1.7's 3-MLP average: the re-ranker already has one
+MLP probability (`mlp`), and more MLPs add a near-copy of it. No submission file.
+
+---
+
+## 11. v2.11 open-set placement inputs, kernel density estimates (dropped)
+
+Aim: the new-vs-known decision, the one area with headroom (perfect placement with v2.9's animal order would score
+0.915 on the thinned ruler, against 0.874; failure dump `cache/dump_v2.9.pkl`). Idea from open-set recognition
+(EVT / OpenMax, Bendale & Boult 2016), built with kernel density estimation (on the allowed list) instead of a
+Weibull fit. For every catalogue photo, its best score against the same animal's other photos (genuine) and against
+any other animal (impostor), score = raw cosine + 0.08·log(1 + spots). Thirteen placement inputs: for each of the
+top 3 animals, species log p_genuine(s) − log p_impostor(s), the same with the animal's own genuine scores (shrunk
+to the species density with 2 pseudo-photos), s − the animal's mean impostor score, log(1 + #genuine scores), plus
+the species ratio for the best score over all animals. Code: `OPENSET` / `openset_features` in
+`src/reid/models/v2.py`, on only for `v2.11`.
+
+| | A→B | B→A | Mean |
+|---|---:|---:|---:|
+| v2.9, run 1 | 0.8751 | 0.8767 | 0.8759 |
+| v2.9, run 2 | 0.8733 | 0.8761 | 0.8747 |
+| v2.11 | 0.8737 | 0.8755 | 0.8746 |
+
+Inside the run-to-run spread of v2.9 itself (about ±0.002: LightGBM and the MLPs are not bit-identical across
+multi-threaded runs). No gain: the placement model already sees photo counts, flank coverage, score gaps, PLDA and
+spot counts, and the hardest cases (1–2 catalogue photos) have no per-animal range to learn. No submission file.
+Log: `experiments/evidence/logs/mac_thin_v2.11.txt`.
+
+## 12. Where the right animal sits, and v2.12 spot distinctiveness
+
+**Shortlist check** (v2.9 re-run with each query's first-stage order recorded; 6,248 known test-like photos):
+
+| First-stage rank of the right animal | Photos | MAP@5 now | Share of known-animal loss |
+|---|---:|---:|---:|
+| 1 | 81.0% | 0.97 | 14% |
+| 2–4 | 6.7% | 0.52 | 20% |
+| 5–10 | 3.5% | 0.29 | 15% |
+| 11–20 | 2.4% | 0.17 | 12% |
+| outside the top 20 | 6.4% | 0 | 39% |
+
+The photos outside the top 20 have **no** evidence for the right animal: 0% share 8+ spots (58% inside the top 20),
+median cosine 0.25 (0.57), only 35% have a same-flank catalogue photo (93%), 54% are animals with 1–2 catalogue
+photos (6%). A longer shortlist cannot help, which matches v2.3 (30 candidates, no gain). The fixable part is ranks
+2–20, the re-ranker's job; rescuing every rank 5–20 miss would add at most +0.014.
+
+**v2.12** = v2.9 + spot distinctiveness, a cheap form of HotSpotter / LNBNN that uses the all-pairs inlier table
+instead of re-matching every keypoint. For each catalogue photo, `imp` = mean log(1 + spots) of its 3 best matches
+with *other* animals in the catalogue. New re-ranker inputs per (query, animal): `spotdist` = max over the animal's
+photos of log(1 + spots) − imp; `spotcsls` = the same, also minus the query's mean of its 10 best log-spots; `noview`
+= query has no viewpoint (42 test photos, all leopards; they score 0.50 on known animals). Placement also gets
+`spotdist` and `spotcsls` of the re-ranked top 3. Code: `SPOTDIST` / `spot_evidence` in `src/reid/models/v2.py`,
+on only for `v2.12`.
+
+| | A→B | B→A | Mean |
+|---|---:|---:|---:|
+| v2.9, run 1 | 0.8751 | 0.8767 | 0.8759 |
+| v2.9, run 2 | 0.8733 | 0.8761 | 0.8747 |
+| v2.9, run 3 (shortlist check) | 0.8733 | 0.8761 | 0.8747 |
+| **v2.12** | **0.8761** | **0.8764** | **0.8763** |
+
++0.0012 over v2.9's average, above all three v2.9 runs on A→B and inside the spread on B→A. Right animal ranked
+first among named guesses: 85.5% vs 85.1%. Small and partly noise, but in the direction the inputs aim at.
+Logs: `experiments/evidence/logs/mac_thin_v2.12.txt`, `mac_make_v2.12.txt`.
+
+---
+
 ## Local train holdout
 
 A second check, carved from **train** (`tr_` ids only) by `scripts/41_make_local_holdout.py`: 1,493 queries, 4,529 gallery photos, 31% new, species mix matched to test. Models fit on gallery labels only; query labels are used after prediction.
@@ -244,3 +323,21 @@ Same ordering as the thinned ruler (v2.2 > v2.3 > v2.1). Details: [H001–H004](
 
 **v2.9 / sub-17** (0.87308 public) as the last upload before the deadline; fallback **v2.8 / sub-16** (0.87052).
 Only the final submission counts, so nothing is uploaded after it.
+
+---
+
+## Within-class covariance whitening (v2.13)
+
+Added gallery-fitted within-class covariance whitening (WCA), with 0.5 shrinkage toward the mean residual
+variance, as an auxiliary candidate similarity feature and top-3 placement evidence. It is fitted using gallery
+labels only. On the same thinned A/B validation protocol as v2.12 (10 train/tune splits, at most 3 report queries
+per near-duplicate group):
+
+| Version | A→B MAP@5 | B→A MAP@5 | Mean |
+|---|---:|---:|---:|
+| v2.12 | 0.8761 | 0.8764 | 0.8763 |
+| **v2.13** | **0.8770 ± 0.0099** | **0.8783 ± 0.0130** | **0.8776** |
+
+The observed validation mean gain is +0.0013, positive in both directions but small relative to run variation.
+Submission `sub-19-v2.13-2026-11-27.csv` has 2,791 rows and passed the submission checker. Its final Kaggle score
+was **0.87717**, +0.00409 over the previous public score of 0.87308.

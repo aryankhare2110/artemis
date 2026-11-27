@@ -71,7 +71,17 @@ PAIRWISE_PLACEMENT = False
 RECIPROCAL = False   # v2.9: reverse-neighbour candidate inputs (see the docstring)
 RECIP_FEATS = ["csls", "rrank", "mutual", "claim", "sameside"]
 RECIP_FRAC, RECIP_MIN_K, MUTUAL_K = 0.01, 5, 10
-TWO_PASS_VERSIONS = ("v2.5", "v2.6", "v2.7", "v2.8", "v2.9")
+MLP_BAG = 0          # v2.10: number of MLPs in the bag (re-ranker input "mlpbag"); 0 = off
+MLP_NOISE, MLP_COPIES = 0.02, 1   # augmentation: 1 noisy copy of every catalogue photo (PCA space, re-normalised)
+OPENSET = False      # v2.11: open-set (kernel density) placement inputs, see openset_features
+OPENSET_SHRINK = 2   # pseudo-photos pulling each animal's own density towards its species' density
+_OPENSET_CACHE: dict = {}
+SPOTDIST = False     # v2.12: spot counts discounted by each photo's usual count with other animals (+ no-view flag)
+SPOT_FEATS = ["spotdist", "spotcsls", "noview"]
+SPOT_IMP_K, SPOT_Q_K = 3, 10
+WCA = False          # v2.13: gallery-fitted within-class covariance whitening candidate evidence
+WCA_SHRINKAGE = 0.5
+TWO_PASS_VERSIONS = ("v2.5", "v2.6", "v2.7", "v2.8", "v2.9", "v2.10", "v2.11", "v2.12", "v2.13")
 PASS2_CONF = 0.8     # placement's P(top-1 is right) needed to join the pass-2 pseudo-catalogue
 PSEUDO_OVERRIDE: dict = {}   # global query row -> animal; replaces the spot-based pseudo set when non-empty
 _MEMO: dict = {}     # (species, query set, catalogue) -> fitted projector / MLP probabilities / PLDA scores
@@ -108,15 +118,19 @@ def _per_animal_max(S, labels, n):
 
 def set_version(version: str) -> None:
     """Set the shortlist, placement, and second-pass settings for a model version."""
-    global VERSION, K_CAND, BLEND_A, PASS2, PAIRWISE, SCRATCH_NOVELTY, PAIRWISE_PLACEMENT, RECIPROCAL
+    global VERSION, K_CAND, BLEND_A, PASS2, PAIRWISE, SCRATCH_NOVELTY, PAIRWISE_PLACEMENT, RECIPROCAL, MLP_BAG, OPENSET, SPOTDIST, WCA
     VERSION = "v2.2" if version == "v2.4" or version in TWO_PASS_VERSIONS else version
     K_CAND = 30 if version == "v2.3" else 20
     BLEND_A = 0.5 if version == "v2.4" else 1.0
     PASS2 = version in TWO_PASS_VERSIONS
-    PAIRWISE = version in ("v2.6", "v2.7", "v2.8", "v2.9")
-    SCRATCH_NOVELTY = version in ("v2.7", "v2.8", "v2.9")
-    PAIRWISE_PLACEMENT = version in ("v2.8", "v2.9")
-    RECIPROCAL = version == "v2.9"
+    PAIRWISE = version in ("v2.6", "v2.7", "v2.8", "v2.9", "v2.10", "v2.11", "v2.12", "v2.13")
+    SCRATCH_NOVELTY = version in ("v2.7", "v2.8", "v2.9", "v2.10", "v2.11", "v2.12", "v2.13")
+    PAIRWISE_PLACEMENT = version in ("v2.8", "v2.9", "v2.10", "v2.11", "v2.12", "v2.13")
+    RECIPROCAL = version in ("v2.9", "v2.10", "v2.11", "v2.12", "v2.13")
+    SPOTDIST = version in ("v2.12", "v2.13")
+    MLP_BAG = 3 if version == "v2.10" else 0
+    OPENSET = version == "v2.11"
+    WCA = version == "v2.13"
 
 
 def _unit(X):
@@ -188,6 +202,31 @@ def _catalogue_for(P, g):
     return fitted
 
 
+def _fit_wca(X, labels, shrinkage=0.5):
+    """Fit full-dimensional within-class whitening, with shrinkage toward isotropy."""
+    labels = np.asarray(labels)
+    _, inverse, counts = np.unique(labels, return_inverse=True, return_counts=True)
+    means = np.zeros((len(counts), X.shape[1]), dtype=np.float64)
+    np.add.at(means, inverse, X)
+    means /= counts[:, None]
+    valid = counts[inverse] >= 2
+    residual = X[valid].astype(np.float64) - means[inverse[valid]]
+    with np.errstate(all="ignore"):
+        cov = (residual.T @ residual) / max(len(residual), 1)
+    eigval, eigvec = np.linalg.eigh(cov)
+    eigval = np.maximum(eigval, 0.0)
+    avg = max(float(eigval.mean()), 1e-12)
+    scale = 1.0 / np.sqrt((1.0 - shrinkage) * eigval + shrinkage * avg)
+    return X.mean(axis=0).astype(np.float32), eigvec.astype(np.float32), scale.astype(np.float32)
+
+
+def _apply_wca(X, fitted):
+    """Apply a gallery-fitted WCA transform and L2-normalise the output vectors."""
+    mean, eigvec, scale = fitted
+    with np.errstate(all="ignore"):
+        return _unit(((X - mean) @ eigvec) * scale)
+
+
 def _plda(P: Photos, qrows, g, n_animals):
     """Side-enrolled PLDA log-likelihood ratio per animal, plus per-(animal, side) scores and counts."""
     saved = _catalogue_for(P, g)
@@ -229,6 +268,12 @@ def rank_species(P: Photos, q, g, sp="", seed=0):
     A = _per_animal_max(S, labels, n)
     fitted = dict(projector=proj, animals=animals)
     ev = {}
+    if WCA:
+        if "wca_fit" not in memo:
+            memo["wca_fit"] = _fit_wca(Zg, P.ids[g], WCA_SHRINKAGE)
+        Wq = _apply_wca(Zq, memo["wca_fit"])
+        Wg = _apply_wca(Zg, memo["wca_fit"])
+        Wsim = Wq @ Wg.T
     if VERSION != "v2":
         # pseudo-catalogue
         spots = _per_animal_max(Cg, labels, n)
@@ -259,6 +304,19 @@ def rank_species(P: Photos, q, g, sp="", seed=0):
         assert np.array_equal(mlp.classes_, animals)
         A = (1 - MLP_WEIGHT) * A + MLP_WEIGHT * np.sqrt(prob)
         fitted.update(pca=pca, mlp=mlp)
+        if MLP_BAG and "bagprob" not in memo:   # v2.10: bag of MLPs on noise-augmented catalogue photos
+            Xg, Xq = _unit(pca.transform(Zg)), _unit(pca.transform(Zq))
+            probs = []
+            for b in range(MLP_BAG):
+                r = np.random.default_rng(1000 + b)
+                Xa = np.vstack([Xg] + [_unit(Xg + MLP_NOISE * r.standard_normal(Xg.shape).astype(np.float32))
+                                       for _ in range(MLP_COPIES)])
+                ya = np.tile(P.ids[g], MLP_COPIES + 1)
+                with np.errstate(all="ignore"):
+                    m = MLPClassifier((MLP_HIDDEN,), alpha=MLP_L2, max_iter=200, random_state=1000 + b).fit(Xa, ya)
+                assert np.array_equal(m.classes_, animals)
+                probs.append(m.predict_proba(Xq))
+            memo["bagprob"] = np.sqrt(np.mean(probs, axis=0)).astype(np.float32)
         if VERSION in ("v2.2", "v2.3"):
             ev = dict(raw=_per_animal_max(raw, labels, n), lda=_per_animal_max(ldc, labels, n),
                       top3=_per_animal_topk_mean(S, labels, 3), spots1=spots, spots2=_per_animal_kth(Cg, labels, 2),
@@ -283,7 +341,33 @@ def rank_species(P: Photos, q, g, sp="", seed=0):
         ev["final"] = smoothed
         if RECIPROCAL:
             ev.update(reciprocal_evidence(S, smoothed, labels, n, qside, gside))
+        if MLP_BAG:
+            ev["mlpbag"] = memo["bagprob"]
+        if SPOTDIST:
+            if "spot_imp" not in memo:
+                memo["spot_imp"] = spot_impostor_level(P, g, labels)
+            ev.update(spot_evidence(Cg, memo["spot_imp"], labels, n, P.views[q] == "(missing)"))
+        if WCA:
+            ev["wca"] = _per_animal_max(Wsim, labels, n)
     return animals, smoothed, g, labels, ev
+
+
+def spot_impostor_level(P: Photos, g, labels):
+    """Per catalogue photo (sorted by animal): mean log-spots of its SPOT_IMP_K best matches with other animals."""
+    L = np.log1p(P.C[np.ix_(g, g)].astype(np.float32))
+    L[labels[:, None] == labels[None, :]] = 0
+    k = min(SPOT_IMP_K, len(g))
+    return -np.partition(-L, k - 1, axis=1)[:, :k].mean(1)
+
+
+def spot_evidence(Cg, imp, labels, n, noview):
+    """v2.12 per-(query, animal) inputs: spots minus the photo's impostor level (and the query's own level)."""
+    L = np.log1p(Cg)
+    k = min(SPOT_Q_K, L.shape[1])
+    r_q = -np.partition(-L, k - 1, axis=1)[:, :k].mean(1)
+    return dict(spotdist=_per_animal_max(L - imp[None, :], labels, n).astype(np.float32),
+                spotcsls=_per_animal_max(2 * L - r_q[:, None] - imp[None, :], labels, n).astype(np.float32),
+                noview=np.broadcast_to(noview.astype(np.float32)[:, None], (len(L), n)))
 
 
 def reciprocal_evidence(S, final, labels, n, qside, gside):
@@ -313,13 +397,18 @@ def reciprocal_evidence(S, final, labels, n, qside, gside):
                 claim=claim.astype(np.float32), sameside=sameside.astype(np.float32))
 
 
+def extra_feats():
+    """Re-ranker columns appended after the 20 base ones (order fixed)."""
+    return (["wca"] if WCA else []) + (RECIP_FEATS if RECIPROCAL else []) + (["mlpbag"] if MLP_BAG else []) + (SPOT_FEATS if SPOTDIST else [])
+
+
 def candidate_matrix(P: Photos, q, sp, animals, ev):
     """Top-K_CAND animals per query and their re-ranker features."""
     A = ev["final"]
     kk = min(K_CAND, A.shape[1])
     top = np.argsort(-A, axis=1)[:, :kk]
     F = np.stack([np.take_along_axis(ev[k], top, axis=1) for k in CAND_FEATS], -1)
-    extra = RECIP_FEATS if RECIPROCAL else []
+    extra = extra_feats()
     X = np.zeros((len(q), K_CAND, len(CAND_FEATS) + 6 + len(extra)), np.float32)
     if extra:   # appended after the 6 derived columns, so every existing column index is unchanged
         X[:, :kk, len(CAND_FEATS) + 6:] = np.stack([np.take_along_axis(ev[k], top, axis=1) for k in extra], -1)
@@ -403,6 +492,24 @@ def reranked_features(P: Photos, q, g, names, X, detail, model):
         pos = {a: j for j, a in enumerate(names[i]) if a is not None}
         orig[i] = [X[i, pos[a], 0] if a in pos else -1.0 for a in names5[i]]
     feats = placement_features(P, q, g, names5, orig, detail)
+    if SPOTDIST:   # v2.12: distinctive-spot evidence of the re-ranked top 3, for the new_individual decision
+        base = len(CAND_FEATS) + 6 + extra_feats().index("spotdist")
+        sd = np.full((len(names5), 6), -1.0, np.float32)
+        for i in range(len(names)):
+            pos = {a: j for j, a in enumerate(names[i]) if a is not None}
+            for t, a in enumerate(names5[i, :3]):
+                if a in pos:
+                    sd[i, 2 * t:2 * t + 2] = X[i, pos[a], base:base + 2]
+        feats = np.column_stack([feats, sd])
+    if WCA:   # v2.13: WCA evidence for the re-ranked top 3, for the new_individual decision
+        base = len(CAND_FEATS) + 6 + extra_feats().index("wca")
+        sw = np.full((len(names5), 3), -1.0, np.float32)
+        for i in range(len(names)):
+            pos = {a: j for j, a in enumerate(names[i]) if a is not None}
+            for t, a in enumerate(names5[i, :3]):
+                if a in pos:
+                    sw[i, t] = X[i, pos[a], base]
+        feats = np.column_stack([feats, sw])
     return names5, np.column_stack([feats, sc5, sc5[:, :4] - sc5[:, 1:5]])
 
 
@@ -625,7 +732,88 @@ def placement_features(P: Photos, q, g, names, scores, detail):
             plda_features(P, q, names, detail)]
     if VERSION != "v2":
         cols += [cluster_features(P, q, names, scores, detail), side_features(P, q, g, names)]
+    if OPENSET:
+        cols.append(openset_features(P, q, names, detail))
     return np.column_stack(cols)
+
+
+def _silverman(x):
+    x = np.asarray(x, np.float64)
+    iqr = np.subtract(*np.percentile(x, [75, 25])) / 1.34
+    spread = min(x.std(), iqr) if iqr > 0 else x.std()
+    return max(0.9 * spread * len(x) ** -0.2, 1e-3)
+
+
+def _log_kde(points, x, h):
+    """Gaussian kernel density estimate of `points` (1-D) evaluated at x, as log density."""
+    z = (np.asarray(x, np.float64)[..., None] - np.asarray(points, np.float64)) / h
+    return np.logaddexp.reduce(-0.5 * z * z, axis=-1) - np.log(len(points) * h * np.sqrt(2 * np.pi))
+
+
+def _openset_reference(P: Photos, g, labels):
+    """Catalogue-only statistics: for every catalogue photo, its best score against the same animal's other
+    photos (genuine) and against any other animal (impostor). Score = raw cosine + GAMMA * log(1 + spots),
+    which is not fitted on the catalogue, so catalogue and query scores are comparable."""
+    key = (len(g), int(g.sum()), int(g[:50].sum()))
+    if key not in _OPENSET_CACHE:
+        Zg = P.Z[g]
+        S = Zg @ Zg.T + GAMMA * np.log1p(np.asarray(P.C[np.ix_(g, g)], np.float32))
+        np.fill_diagonal(S, -9.0)
+        same = labels[:, None] == labels[None, :]
+        genuine = np.where(same, S, -9.0).max(1)
+        impostor = np.where(same, -9.0, S).max(1)
+        has = genuine > -9.0
+        G, I = genuine[has], impostor
+        if len(_OPENSET_CACHE) >= 8:
+            _OPENSET_CACHE.pop(next(iter(_OPENSET_CACHE)))
+        _OPENSET_CACHE[key] = dict(genuine=genuine, has=has, impostor=impostor, G=G, I=I,
+                                   hG=_silverman(G), hI=_silverman(I))
+    return _OPENSET_CACHE[key]
+
+
+def openset_features(P: Photos, q, names, detail):
+    """v2.11 open-set inputs (kernel density estimates, allowed): for the top 3 animals, is this query's score
+    what a real match to *this* animal looks like, or what a different animal looks like?
+
+    Per candidate: species log-likelihood ratio log p_genuine(s) - log p_impostor(s); the same with the animal's
+    own genuine scores (shrunk towards the species density by OPENSET_SHRINK pseudo-photos); s minus the
+    animal's mean impostor score (how far above its usual nearest other animal); log(1 + #genuine scores).
+    Plus the species ratio for the query's best raw score over all animals."""
+    out = np.zeros((len(q), 13), np.float32)
+    for sp, d in detail.items():
+        qi, g, labels, animals = d["qi"], d["g"], d["labels"], d["animals"]
+        ref = _openset_reference(P, g, labels)
+        n = len(animals)
+        Sq = P.Z[q[qi]] @ P.Z[g].T + GAMMA * np.log1p(np.asarray(P.C[np.ix_(q[qi], g)], np.float32))
+        A = _per_animal_max(Sq, labels, n)
+        imp_mean = np.bincount(labels, ref["impostor"], minlength=n) / np.bincount(labels, minlength=n)
+        a_index = {a: k for k, a in enumerate(animals)}
+        logG = lambda x: _log_kde(ref["G"], x, ref["hG"])  # noqa: E731
+        logI = lambda x: _log_kde(ref["I"], x, ref["hI"])  # noqa: E731
+        top_all = A.max(1)
+        out[qi, 12] = logG(top_all) - logI(top_all)
+        for j in range(3):
+            idx = np.array([a_index.get(names[r, j], -1) if isinstance(names[r, j], str) else -1 for r in qi])
+            ok = idx >= 0
+            if not ok.any():
+                continue
+            rows, k = qi[ok], idx[ok]
+            s = A[np.flatnonzero(ok), k]
+            lg, li = logG(s), logI(s)
+            own = np.empty(len(s))
+            nown = np.zeros(len(s))
+            for t, (a, x) in enumerate(zip(k, s)):
+                pts = ref["genuine"][(labels == a) & ref["has"]]
+                nown[t] = len(pts)
+                mix = np.log(OPENSET_SHRINK) + lg[t]
+                if len(pts):
+                    mix = np.logaddexp(mix, np.log(len(pts)) + _log_kde(pts, x, ref["hG"]))
+                own[t] = mix - np.log(OPENSET_SHRINK + len(pts))
+            out[rows, 4 * j] = lg - li
+            out[rows, 4 * j + 1] = own - li
+            out[rows, 4 * j + 2] = s - imp_mean[k]
+            out[rows, 4 * j + 3] = np.log1p(nown)
+    return np.clip(out, -50, 50)
 
 
 def fit_placement(features, labels):
