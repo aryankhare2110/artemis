@@ -35,7 +35,8 @@ python3 scripts/20_make_submission.py v2.5       # sub-12-v2.5
 python3 scripts/20_make_submission.py v2.6       # sub-13-v2.6
 python3 scripts/20_make_submission.py v2.7  # sub-14-v2.7
 python3 scripts/20_make_submission.py v2.8  # sub-16-v2.8
-python3 scripts/20_make_submission.py v2.9  # sub-17-v2.9 (final upload)
+python3 scripts/20_make_submission.py v2.9  # sub-17-v2.9
+python3 scripts/20_make_submission.py v2.13 # sub-19-v2.13 (final upload)
 python3 scripts/20_make_submission.py check submissions/<file>.csv
 ```
 
@@ -94,5 +95,6 @@ cache. Model bundles do not contain the test-image match scores.
 | v2.7 | Pairwise reranking + scratch novelty placement | **0.87359** thinned | **0.86809** |
 | v2.8 | 80/20 blend of v2.7 and pairwise-aware placement | **0.87383** thinned | **0.87052** |
 | v2.9 | v2.8 + reverse-neighbour re-ranker inputs (CSLS, reverse rank, k-reciprocal, claim, same-flank) | **0.8759** thinned (v2.8 0.8747, same machine) | **0.87308** |
+| v2.13 | Distinctive SIFT evidence and within-class covariance whitening | **0.8776** thinned | **0.87717** reported |
 
-**Final upload (27 Nov): v2.9 / sub-17-v2.9 (0.87308)**; fallback **v2.8 / sub-16-v2.8**. Only the last upload counts. The +0.019 from v2.1 to v2.2 is the re-ranker. The +0.002 from v2.2 to v2.5 is the second catalogue pass. Story: [notes/EXPERIMENTS.md](notes/EXPERIMENTS.md). v2.0 (0.83815 public) is the best earlier line.
+**Final upload (27 Nov): v2.13 / sub-19-v2.13 (0.87717 reported)**. The previous v2.9 upload scored 0.87308. Only the last upload counts. The +0.019 from v2.1 to v2.2 is the re-ranker. The +0.002 from v2.2 to v2.5 is the second catalogue pass. Story: [notes/EXPERIMENTS.md](notes/EXPERIMENTS.md). v2.0 (0.83815 public) is the best earlier line.

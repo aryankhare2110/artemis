@@ -178,6 +178,21 @@ def _fit_gallery_mlp(Zg, identities, seed):
     return pca, mlp
 
 
+def _fit_gallery_mlp_bag(Xg, identities):
+    models = []
+    ya = np.tile(identities, MLP_COPIES + 1)
+    for b in range(MLP_BAG):
+        rng = np.random.default_rng(1000 + b)
+        Xa = np.vstack([Xg] + [
+            _unit(Xg + MLP_NOISE * rng.standard_normal(Xg.shape).astype(np.float32))
+            for _ in range(MLP_COPIES)
+        ])
+        with np.errstate(all="ignore"):
+            model = MLPClassifier((MLP_HIDDEN,), alpha=MLP_L2, max_iter=200, random_state=1000 + b).fit(Xa, ya)
+        models.append(model)
+    return models
+
+
 def fit_catalogue(P: Photos, gallery):
     """Fit the deployment transforms on the labelled gallery alone."""
     catalogue = {}
@@ -189,6 +204,16 @@ def fit_catalogue(P: Photos, gallery):
                       plda=PLDA().fit(Zg, ids))
         if VERSION != "v2":
             fitted["pca"], fitted["mlp"] = _fit_gallery_mlp(Zg, ids, 0)
+        if MLP_BAG:
+            fitted["mlp_bag"] = _fit_gallery_mlp_bag(_unit(fitted["pca"].transform(Zg)), ids)
+        if WCA:
+            fitted["wca_fit"] = _fit_wca(Zg, ids, WCA_SHRINKAGE)
+        if SPOTDIST or OPENSET:
+            _, labels = np.unique(ids, return_inverse=True)
+            if SPOTDIST:
+                fitted["spot_imp"] = spot_impostor_level(P, g, labels)
+            if OPENSET:
+                fitted["openset"] = _openset_reference(P, g, labels)
         catalogue[sp] = fitted
     return catalogue
 
@@ -270,7 +295,8 @@ def rank_species(P: Photos, q, g, sp="", seed=0):
     ev = {}
     if WCA:
         if "wca_fit" not in memo:
-            memo["wca_fit"] = _fit_wca(Zg, P.ids[g], WCA_SHRINKAGE)
+            memo["wca_fit"] = (saved["wca_fit"] if saved is not None
+                               else _fit_wca(Zg, P.ids[g], WCA_SHRINKAGE))
         Wq = _apply_wca(Zq, memo["wca_fit"])
         Wg = _apply_wca(Zg, memo["wca_fit"])
         Wsim = Wq @ Wg.T
@@ -304,19 +330,13 @@ def rank_species(P: Photos, q, g, sp="", seed=0):
         assert np.array_equal(mlp.classes_, animals)
         A = (1 - MLP_WEIGHT) * A + MLP_WEIGHT * np.sqrt(prob)
         fitted.update(pca=pca, mlp=mlp)
-        if MLP_BAG and "bagprob" not in memo:   # v2.10: bag of MLPs on noise-augmented catalogue photos
-            Xg, Xq = _unit(pca.transform(Zg)), _unit(pca.transform(Zq))
-            probs = []
-            for b in range(MLP_BAG):
-                r = np.random.default_rng(1000 + b)
-                Xa = np.vstack([Xg] + [_unit(Xg + MLP_NOISE * r.standard_normal(Xg.shape).astype(np.float32))
-                                       for _ in range(MLP_COPIES)])
-                ya = np.tile(P.ids[g], MLP_COPIES + 1)
-                with np.errstate(all="ignore"):
-                    m = MLPClassifier((MLP_HIDDEN,), alpha=MLP_L2, max_iter=200, random_state=1000 + b).fit(Xa, ya)
-                assert np.array_equal(m.classes_, animals)
-                probs.append(m.predict_proba(Xq))
-            memo["bagprob"] = np.sqrt(np.mean(probs, axis=0)).astype(np.float32)
+        if MLP_BAG and "bagprob" not in memo:
+            models = (saved["mlp_bag"] if saved is not None
+                      else _fit_gallery_mlp_bag(_unit(pca.transform(Zg)), P.ids[g]))
+            Xq = _unit(pca.transform(Zq))
+            for model in models:
+                assert np.array_equal(model.classes_, animals)
+            memo["bagprob"] = np.sqrt(np.mean([model.predict_proba(Xq) for model in models], axis=0)).astype(np.float32)
         if VERSION in ("v2.2", "v2.3"):
             ev = dict(raw=_per_animal_max(raw, labels, n), lda=_per_animal_max(ldc, labels, n),
                       top3=_per_animal_topk_mean(S, labels, 3), spots1=spots, spots2=_per_animal_kth(Cg, labels, 2),
@@ -345,7 +365,8 @@ def rank_species(P: Photos, q, g, sp="", seed=0):
             ev["mlpbag"] = memo["bagprob"]
         if SPOTDIST:
             if "spot_imp" not in memo:
-                memo["spot_imp"] = spot_impostor_level(P, g, labels)
+                memo["spot_imp"] = (saved["spot_imp"] if saved is not None
+                                    else spot_impostor_level(P, g, labels))
             ev.update(spot_evidence(Cg, memo["spot_imp"], labels, n, P.views[q] == "(missing)"))
         if WCA:
             ev["wca"] = _per_animal_max(Wsim, labels, n)
@@ -754,6 +775,9 @@ def _openset_reference(P: Photos, g, labels):
     """Catalogue-only statistics: for every catalogue photo, its best score against the same animal's other
     photos (genuine) and against any other animal (impostor). Score = raw cosine + GAMMA * log(1 + spots),
     which is not fitted on the catalogue, so catalogue and query scores are comparable."""
+    saved = _catalogue_for(P, g)
+    if saved is not None:
+        return saved["openset"]
     key = (len(g), int(g.sum()), int(g[:50].sum()))
     if key not in _OPENSET_CACHE:
         Zg = P.Z[g]

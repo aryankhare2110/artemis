@@ -616,7 +616,9 @@ def training_signature(version, train, raw, C, sift_dir, *, new_share=None):
         add(C.dtype.str.encode())
         for start in range(0, n, 256):
             add(C[start:min(start + 256, n), :n].tobytes())
-    if version in ("v1.5", "v1.6", "v1.7", "v1.8", "v1.9", "v2.0", "v2.7", "v2.8", "v2.9"):
+    needs_raw_sift = (version in ("v1.5", "v1.6", "v1.7", "v1.8", "v1.9", "v2.0")
+                      or (C is not None and v2.SCRATCH_NOVELTY))
+    if needs_raw_sift:
         store = SiftStore("train", sift_dir)
         for photo in train.id:
             for array in store.get(photo):
@@ -670,6 +672,7 @@ def make_v2(inliers: Path = INLIERS, version: str = "v2", sift_dir: Path = DATA_
         raise ValueError(f"Unknown model mode: {mode}")
     v2.set_version(version)
     v2._MEMO.clear()
+    v2._OPENSET_CACHE.clear()
     out_file = {"v2": V2_FILE, "v2.1": V2_1_FILE, "v2.2": V2_2_FILE, "v2.3": V2_3_FILE,
                 "v2.4": V2_4_FILE, "v2.5": V2_5_FILE, "v2.6": V2_6_FILE, "v2.7": V2_7_FILE, "v2.8": V2_8_FILE, "v2.9": V2_9_FILE, "v2.10": V2_10_FILE, "v2.11": V2_11_FILE, "v2.12": V2_12_FILE, "v2.13": V2_13_FILE}[version]
     train, test = load_tables()
