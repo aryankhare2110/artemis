@@ -1,4 +1,4 @@
-"""Pairwise second-pass scoring shared by v2.6 and v2.7."""
+"""Pairwise second-pass scoring shared by v2.3 and v2.4."""
 
 import numpy as np
 from sklearn.ensemble import HistGradientBoostingClassifier
@@ -64,7 +64,7 @@ def revised_scores(ranker, preference, features):
 
 
 def placement_inputs(ranker, preference, names, features):
-    """Return the five preferred candidates and the scores used for v2.8 placement."""
+    """Return the five preferred candidates and the scores used for v2.5 placement."""
     scores = revised_scores(ranker, preference, features)
     scores[names == None] = -1e9  # noqa: E711
     order = np.argsort(-scores, axis=1, kind="stable")[:, :5]

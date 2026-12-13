@@ -3,8 +3,8 @@
 Run from the repository root, after scripts/01_match_sift.py has written the inlier matrix
 (or pass --inliers):
 
-    python3 scripts/03_validate.py                    # final model: v2.13, at most 3 queries per near-duplicate group
-    python3 scripts/03_validate.py --version v2.1
+    python3 scripts/03_validate.py                    # final model v3, at most 3 queries per near-duplicate group
+    python3 scripts/03_validate.py --version v2
 
 Protocol: animals are split into fixed halves A and B. The models learn from splits of one half and
 are scored on splits of the other (seeds 100-104), then the halves swap. Each split hides 31% of
@@ -51,17 +51,17 @@ def load_photos(inliers: Path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--inliers", default=str(ROOT / "cache" / "sift_inliers_r0.8_t8.npy"))
-    ap.add_argument("--sift-dir", type=Path, default=DATA_DIR, help="Raw training SIFT directory for v2.7")
+    ap.add_argument("--sift-dir", type=Path, default=DATA_DIR, help="Raw training SIFT directory for v2.4")
     ap.add_argument("--tau", type=float, default=0.72)
     ap.add_argument("--tune-seeds", type=int, default=10)
-    ap.add_argument("--version", default="v2.13", choices=["v2", "v2.1", "v2.2", "v2.3", "v2.4", *pipeline.TWO_PASS_VERSIONS])
+    ap.add_argument("--version", default="v3", choices=["v1.6", "v2", "v2.1", "v2.1a", "v2.1b", *pipeline.TWO_PASS_VERSIONS])
     ap.add_argument("--thin-report", type=int, default=3,
                     help="keep at most N query photos per near-duplicate group in report splits (3 matches the test)")
     ap.add_argument("--thin-tune", type=int, default=0, help="same for the splits the models learn from")
     ap.add_argument("--new-prior", type=float, default=None,
                     help="rescale P(new) so its mean per report split equals this; 'true' = the split's real share")
     ap.add_argument("--new-prior-true", action="store_true", help="use each report split's actual new share (upper bound)")
-    ap.add_argument("--ranker-seeds", type=int, default=1, help="bag this many re-rankers (v2.2/v2.3)")
+    ap.add_argument("--ranker-seeds", type=int, default=1, help="bag this many re-rankers (v2.1/v2.1a)")
     ap.add_argument("--dump", default="", help="write one row per report query (for failure analysis) to this .pkl")
     a = ap.parse_args()
     pipeline.set_version(a.version)
@@ -107,9 +107,9 @@ def main():
 
             novelty = NoveltyFeatures(train, test, raw, P.Z, a.sift_dir, halves[tune])
         if a.version in pipeline.TWO_PASS_VERSIONS:
-            models25 = pipeline.fit_v25(P, [fold(tune, seed) for seed in range(a.tune_seeds)], novelty=novelty)
-        elif a.version in ("v2.2", "v2.3", "v2.4"):
-            ranker, model = pipeline.fit_v22(P, [fold(tune, seed) for seed in range(a.tune_seeds)])
+            models25 = pipeline.fit_two_pass(P, [fold(tune, seed) for seed in range(a.tune_seeds)], novelty=novelty)
+        elif a.version in ("v2.1", "v2.1a", "v2.1b"):
+            ranker, model = pipeline.fit_one_pass(P, [fold(tune, seed) for seed in range(a.tune_seeds)])
         else:
             X, y = [], []
             for seed in range(a.tune_seeds):
@@ -123,9 +123,9 @@ def main():
             q, g, truth = fold(report, seed)
             pipeline.NEW_PRIOR = float(np.mean(truth == NEW)) if a.new_prior_true else a.new_prior
             if a.version in pipeline.TWO_PASS_VERSIONS:
-                guesses, probs = pipeline.predict_v25(P, q, g, models25, novelty=novelty)
-            elif a.version in ("v2.2", "v2.3", "v2.4"):
-                guesses, probs = pipeline.predict_v22(P, q, g, ranker, model)
+                guesses, probs = pipeline.predict_two_pass(P, q, g, models25, novelty=novelty)
+            elif a.version in ("v2.1", "v2.1a", "v2.1b"):
+                guesses, probs = pipeline.predict_one_pass(P, q, g, ranker, model)
             else:
                 names, _, feats, _ = pipeline.run_split(P, q, g)
                 guesses, probs = pipeline.predict(model, names, feats)

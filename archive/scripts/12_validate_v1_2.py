@@ -2,7 +2,7 @@
 
 Run from the repository root:
 
-    python3 scripts/12_validate_v1_5.py
+    python3 scripts/12_validate_v1_2.py
 
 v1 still ranks the animals. For each of its top 4 animals we match the
 query's spots against that animal's 3 closest catalogue photos and keep
@@ -11,7 +11,7 @@ those counts, on top of the summary scores it already uses, and chooses
 where to put new_individual.
 
 Trained on one half of the animals and scored on the other half, then
-swapped, same as scripts/06_validate_v1_4.py. The uploadable file is
+swapped, same as scripts/06_validate_v1_1.py. The uploadable file is
 written by scripts/13_make_submission.py v1.5.
 """
 

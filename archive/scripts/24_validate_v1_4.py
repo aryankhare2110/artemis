@@ -2,7 +2,7 @@
 
 Run from the repository root:
 
-    python3 scripts/24_validate_v1_7.py
+    python3 scripts/24_validate_v1_4.py
 
 v1.6 is v1.7 with the additions switched off (no MLP blend, no SIFT bonus, no test
 twins, logistic placement), so both rows use src/reid/models/v1_7.py, the same code

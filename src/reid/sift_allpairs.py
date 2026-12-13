@@ -80,9 +80,9 @@ def match_one_to_many(qd, qxy, qn, gd, gxy, gn, rng):
     v1 = np.take_along_axis(sim, nn_q[:, None, :], 1)[:, 0, :]
     nn_g = sim.argmax(2)                                                 # (B, Kg) best query kp
     np.put_along_axis(sim, nn_q[:, None, :], -4.0, 1)
-    v2 = sim.max(1)
+    v1.6 = sim.max(1)
     d1 = np.maximum(2 - 2 * v1, 0)
-    d2 = np.maximum(2 - 2 * v2, 0)
+    d2 = np.maximum(2 - 2 * v1.6, 0)
     mutual = np.take_along_axis(nn_g, nn_q, 1) == kq[None, :]
     M = (d1 < RATIO ** 2 * d2) & mutual & qmask[None, :] & (v1 > -2)
     out = np.zeros(B, np.int64)

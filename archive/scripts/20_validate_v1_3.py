@@ -4,7 +4,7 @@ This is v1.5's placement idea on v2's ranking (no cosine+SIFT score bonus).
 
 Run:
 
-    /usr/local/bin/python3 scripts/20_validate_v1_6.py
+    /usr/local/bin/python3 scripts/20_validate_v1_3.py
 """
 
 from __future__ import annotations

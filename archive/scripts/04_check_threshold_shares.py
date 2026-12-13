@@ -2,7 +2,7 @@
 
 Run from the repository root:
 
-    python3 scripts/04_validate_v1_2.py
+    python3 scripts/04_check_threshold_shares.py
 
 The v1 ranking model is unchanged. For each mix, the script tunes shared and
 per-species thresholds on seeds 0-4, then reports them on seeds 100-104.

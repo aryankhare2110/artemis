@@ -71,7 +71,7 @@ def class_probabilities(model, features) -> np.ndarray:
     with np.errstate(all="ignore"):
         probabilities[:, classifier.classes_.astype(int)] = model.predict_proba(features)
     if not np.isfinite(probabilities).all():
-        raise FloatingPointError("v1.4 produced non-finite probabilities")
+        raise FloatingPointError("v1.1 produced non-finite probabilities")
     return probabilities
 
 

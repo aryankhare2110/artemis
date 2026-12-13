@@ -2,7 +2,7 @@
 
 Run from the repository root:
 
-    python3 scripts/33_validate_v1_8.py
+    python3 scripts/33_validate_v1_5.py
 
 Placement models are trained on splits grouped at 0.85, as for the submissions. Every row
 is reported on report splits grouped at 0.85 (old ruler) and at 0.72 (test-like ruler,

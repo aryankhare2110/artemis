@@ -1,18 +1,18 @@
-"""Build Artemis's final model (v2.13) and the two baselines it is compared with. Nothing is uploaded.
+"""Build Artemis's final model (v3) and the two baselines it is compared with. Nothing is uploaded.
 
-    v1     Baseline            cosine nearest neighbours, fixed new_individual threshold
-    v2.1   Evidence fusion     LDA + all-pairs SIFT + MLP + pseudo-catalogue, learned placement
-    v2.13  Final model         LightGBM LambdaRank over v2.1's top 20, refined placement
+    v1   Baseline          cosine nearest neighbours, fixed new_individual threshold
+    v2   Evidence fusion   LDA + all-pairs SIFT + MLP + pseudo-catalogue, learned placement
+    v3   Final model       LightGBM LambdaRank over v2's top 20, refined placement
 
 Run from the repository root:
 
-    python3 scripts/02_build_model.py v2.13 [--inliers PATH] [--sift-dir PATH] [--mode train|infer|auto]
-    python3 scripts/02_build_model.py v2.1  [--inliers PATH] [--mode ...]
-    python3 scripts/02_build_model.py v1    [--mode ...]
+    python3 scripts/02_build_model.py v3 [--inliers PATH] [--sift-dir PATH] [--mode train|infer|auto]
+    python3 scripts/02_build_model.py v2 [--inliers PATH] [--mode ...]
+    python3 scripts/02_build_model.py v1 [--mode ...]
     python3 scripts/02_build_model.py check <file>.csv
 
 --mode train fits and saves models/<version>/models.pkl, infer only loads it, auto loads or fits.
-v2.1 and v2.13 need the all-pairs SIFT matrix: python3 scripts/01_match_sift.py.
+v2 and v3 need the all-pairs SIFT matrix: python3 scripts/01_match_sift.py.
 """
 
 from __future__ import annotations
@@ -31,10 +31,10 @@ from reid.metrics import check_submission, read_submission, to_submission  # noq
 from reid.models import new_placement, knn_baseline, pipeline  # noqa: E402
 from reid.validation import make_split, near_duplicate_groups  # noqa: E402
 
-SUBMISSIONS = ROOT / "outputs"   # new runs; the submitted file is submissions/v2.13.csv
+SUBMISSIONS = ROOT / "outputs"   # new runs; the submitted file is submissions/v3.csv
 V1_FILE = SUBMISSIONS / "v1.csv"
-V2_1_FILE = SUBMISSIONS / "v2.1.csv"
-V2_13_FILE = SUBMISSIONS / "v2.13.csv"
+V2_1_FILE = SUBMISSIONS / "v2.csv"
+V2_13_FILE = SUBMISSIONS / "v3.csv"
 MODELS = ROOT / "models"
 INLIERS = ROOT / "cache" / "sift_inliers_r0.8_t8.npy"   # written by: python3 scripts/01_match_sift.py
 
@@ -149,7 +149,7 @@ def save_fitted_bundle(path, bundle):
     print(f"Saved fitted models to {path}", flush=True)
 
 
-def make_v2(inliers: Path = INLIERS, version: str = "v2.13", sift_dir: Path = DATA_DIR,
+def make_v2(inliers: Path = INLIERS, version: str = "v3", sift_dir: Path = DATA_DIR,
             *, models_dir: Path = MODELS, mode: str = "auto") -> Path | None:
     """Fit and save when needed, or predict directly from a matching fitted bundle."""
     if mode not in ("auto", "train", "infer"):
@@ -157,7 +157,7 @@ def make_v2(inliers: Path = INLIERS, version: str = "v2.13", sift_dir: Path = DA
     pipeline.set_version(version)
     pipeline._MEMO.clear()
     pipeline._OPENSET_CACHE.clear()
-    out_file = {"v2.1": V2_1_FILE, "v2.13": V2_13_FILE}[version]
+    out_file = {"v2": V2_1_FILE, "v3": V2_13_FILE}[version]
     train, test = load_tables()
     n = len(train)
     active_test = test.iloc[:0] if mode == "train" else test
@@ -196,10 +196,10 @@ def make_v2(inliers: Path = INLIERS, version: str = "v2.13", sift_dir: Path = DA
         print(f"{version}: fitting models on {len(splits)} splits", flush=True)
         bundle = dict(version=version, training_signature=signature)
         if version in pipeline.TWO_PASS_VERSIONS:
-            models25 = pipeline.fit_v25(P, splits, novelty=novelty)
+            models25 = pipeline.fit_two_pass(P, splits, novelty=novelty)
             bundle.update(two_pass=models25, ranker=models25["ranker"], placement=models25["placement"])
-        elif version in ("v2.2", "v2.3", "v2.4"):
-            bundle["ranker"], bundle["placement"] = pipeline.fit_v22(P, splits)
+        elif version in ("v2.1", "v2.1a", "v2.1b"):
+            bundle["ranker"], bundle["placement"] = pipeline.fit_one_pass(P, splits)
         else:
             features, labels = [], []
             for query, gallery, truth in splits:
@@ -221,9 +221,9 @@ def make_v2(inliers: Path = INLIERS, version: str = "v2.13", sift_dir: Path = DA
         novelty.catalogue = bundle["novelty_catalogue"]
     print(f"{version}: predicting {len(q)} test queries", flush=True)
     if version in pipeline.TWO_PASS_VERSIONS:
-        guesses, probabilities = pipeline.predict_v25(P, q, g, bundle["two_pass"], novelty=novelty)
-    elif version in ("v2.2", "v2.3", "v2.4"):
-        guesses, probabilities = pipeline.predict_v22(P, q, g, bundle["ranker"], bundle["placement"])
+        guesses, probabilities = pipeline.predict_two_pass(P, q, g, bundle["two_pass"], novelty=novelty)
+    elif version in ("v2.1", "v2.1a", "v2.1b"):
+        guesses, probabilities = pipeline.predict_one_pass(P, q, g, bundle["ranker"], bundle["placement"])
     else:
         names, _, f, _ = pipeline.run_split(P, q, g)
         guesses, probabilities = pipeline.predict(bundle["placement"], names, f)
@@ -238,7 +238,7 @@ def make_v2(inliers: Path = INLIERS, version: str = "v2.13", sift_dir: Path = DA
 
 
 MODEL_RUNNERS = {"v1": make_v1}
-INLIER_VERSIONS = ("v2.1", "v2.13")
+INLIER_VERSIONS = ("v2", "v3")
 MODEL_VERSIONS = (*MODEL_RUNNERS, *INLIER_VERSIONS)
 
 
@@ -256,7 +256,7 @@ if __name__ == "__main__":
     ap.add_argument("what", choices=(*MODEL_VERSIONS, "check"))
     ap.add_argument("path", nargs="?")
     ap.add_argument("--inliers", type=Path, default=INLIERS)
-    ap.add_argument("--sift-dir", type=Path, default=DATA_DIR, help="Folder with the raw SIFT files (v2.13)")
+    ap.add_argument("--sift-dir", type=Path, default=DATA_DIR, help="Folder with the raw SIFT files (v3)")
     ap.add_argument("--models-dir", type=Path, default=MODELS, help="Parent folder for model bundles")
     ap.add_argument("--mode", choices=("auto", "train", "infer"), default="auto",
                     help="Reuse or fit, fit only, or require a saved bundle")

@@ -10,7 +10,7 @@ learns which keypoints are useful from catalogue photos only:
 A gradient-boosted classifier on each keypoint's RootSIFT values and its position in the
 cut-out scores every keypoint; matching then keeps the top half.
 
-Effect (PROJECT.md §4, v1.8): for new animals, "10+ lined-up spots with a wrong animal"
+Effect (PROJECT.md §4, v1.5): for new animals, "10+ lined-up spots with a wrong animal"
 drops from 63% to 9%. It also removes some true matches, so it is used only as an extra
 input to the placement model, never to rank animals.
 """

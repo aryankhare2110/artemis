@@ -1,8 +1,8 @@
-"""v1.5: v1.4 plus lined-up SIFT spot counts (archive/scripts/12_validate_v1_5.py).
+"""v1.2: v1.1 plus lined-up SIFT spot counts (archive/scripts/12_validate_v1_2.py).
 
 v1 still ranks the animals. For each of the top 4, the query is matched to
 that animal's 3 closest catalogue photos. The best count of spots that line
-up (Lowe ratio 0.75, then a shift, rotation and scale) is given to v1.4's
+up (Lowe ratio 0.75, then a shift, rotation and scale) is given to v1.1's
 logistic regression, which chooses where to put new_individual.
 """
 
@@ -126,7 +126,7 @@ def rank_and_counts(query_Z, query_species, query_ids, gallery_Z, gallery_ids,
 
 
 def build_features(scores, candidate_counts, query_species, viewpoints, inliers) -> np.ndarray:
-    """v1.4's inputs, plus log(1 + lined-up count) and the gap between the first two."""
+    """v1.1's inputs, plus log(1 + lined-up count) and the gap between the first two."""
     base = new_placement.build_features(scores, candidate_counts, query_species, viewpoints)
     logged = np.log1p(inliers)
     gap = (inliers[:, 0] - inliers[:, 1])[:, None]

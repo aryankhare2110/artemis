@@ -1,4 +1,4 @@
-"""Run from the repository root:  python3 scripts/27_tune_v1_7.py
+"""Run from the repository root:  python3 scripts/27_tune_v1_4.py
 
 v1.8 candidate sweep on the D-021 folds (paired against v1.7).
 

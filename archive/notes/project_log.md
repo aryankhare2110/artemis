@@ -1,3 +1,5 @@
+> Written during the project, with the version numbers we used then (v1.4, v2.13 …). The repository now uses cleaner numbers; [archive/README.md](../README.md) maps old to new.
+
 # Wildlife Re-Identification: project document
 
 This is the team's single project document. Findings, results and decisions go into the right section below rather than into new files. Decisions are numbered **D-0XX** (see §5) and open questions **Q-XX** (see §6).
@@ -9,38 +11,38 @@ This is the team's single project document. Findings, results and decisions go i
 | `scripts/01_explore_data.py` | data exploration |
 | `scripts/02_check_validation_split.py` | evidence for the validation design |
 | `scripts/03_validate_v1.py` | v1 tuning, scores and mistakes |
-| `scripts/04_validate_v1_2.py` | v1.2: how v1's score and threshold depend on the new-animal share |
-| `scripts/05_validate_v1_3.py` | v1.3: threshold check with tuning and reporting on different animals |
-| `scripts/06_validate_v1_4.py` | v1.4: learned `new_individual` placement vs v1 |
+| `scripts/04_check_threshold_shares.py` | v1.2: how v1's score and threshold depend on the new-animal share |
+| `scripts/05_check_threshold_split.py` | v1.3: threshold check with tuning and reporting on different animals |
+| `scripts/06_validate_v1_1.py` | v1.4: learned `new_individual` placement vs v1 |
 | `scripts/07_try_unlabelled_test.py` | dropped: group unlabelled queries, or remove a typical photo |
 | `scripts/08_try_pseudo_ids.py` | dropped: temporary names for unmatched photos |
 | `scripts/09_try_sift.py` | SIFT spot matching as a re-rank or a bonus on v1 |
 | `scripts/10_try_background.py` | dropped: subtract how well an animal matches strangers |
 | `scripts/11_try_viewpoint.py` | dropped: bonus or penalty for the same viewpoint |
-| `scripts/12_validate_v1_5.py` | v1.4 plus lined-up spot counts, on the two animal folds |
+| `scripts/12_validate_v1_2.py` | v1.4 plus lined-up spot counts, on the two animal folds |
 | `scripts/13_make_submission.py` | writes and checks the submission CSVs (probe, v1, v1.4, v1.5, v1.6) |
 | `scripts/14_try_lda.py` | PCA→LDA fusion sweep (v1 threshold) |
-| `scripts/15_try_lda_v1_4.py` | LDA fusion plus v1.4 placement |
+| `scripts/15_try_lda_v1_1.py` | LDA fusion plus v1.4 placement |
 | `scripts/16_try_lda_boosts.py` | dropped: mean-prototype, shrinkage LDA, reciprocal-rank fusion |
 | `scripts/17_try_lda_sift_bonus.py` | dropped: SIFT inlier bonus on fused scores |
 | `scripts/18_try_query_expansion.py` | dropped: query expansion / average query expansion |
 | `scripts/19_try_reranker.py` | dropped: HistGradientBoosting shortlist re-rank |
-| `scripts/20_validate_v1_6.py` | v1.6: LDA ranking plus v1.5 SIFT placement |
+| `scripts/20_validate_v1_3.py` | v1.6: LDA ranking plus v1.5 SIFT placement |
 | `scripts/21_try_opencv_sift.py` | dropped: OpenCV RootSIFT affine re-rank |
 | `scripts/22_try_triplet.py` | dropped: identity-balanced triplet embedding |
 | `scripts/23_try_more_ideas.py` | dropped: whitening, capped LDA, reciprocal QE, same-side, k-reciprocal |
-| `scripts/24_validate_v1_7.py` | v1.7 against v1.6 on the D-021 folds, plus placement and SIFT variants |
-| `scripts/33_validate_v1_8.py` | v1.8 against v1.7 on the D-021 folds, on both rulers (0.85 and 0.72) |
+| `scripts/24_validate_v1_4.py` | v1.7 against v1.6 on the D-021 folds, plus placement and SIFT variants |
+| `scripts/33_validate_v1_5.py` | v1.8 against v1.7 on the D-021 folds, on both rulers (0.85 and 0.72) |
 | `scripts/35_try_neighbor_rerank.py` | experiment: same-species query-neighbor vote on the saved v1.8 ranking |
 | `scripts/36_check_neighbor_rerank.py` | one-seed full-MAP check on 0.72 with v1.7 placement features |
 | `../scripts/03_validate.py` | v2-series validation on the 0.72 ruler, including the thinned v2.6 and v2.7 runs |
-| `scripts/34_tune_v1_8.py` | v1.8 settings sweep: placement trees, filter keep fraction, PLDA size |
-| `scripts/38_validate_v1_9.py` | v1.8 placement trained on 40% / 24% new (probe 2) vs 31% / 31% (D-034) |
-| `scripts/39_validate_v2_0.py` | hubness (CSLS) inputs, mixed 0.85/0.72 placement training, filtered-spot re-rank (D-035) |
+| `scripts/34_tune_v1_5.py` | v1.8 settings sweep: placement trees, filter keep fraction, PLDA size |
+| `scripts/38_validate_v1_5a.py` | v1.8 placement trained on 40% / 24% new (probe 2) vs 31% / 31% (D-034) |
+| `scripts/39_validate_v1_5b.py` | hubness (CSLS) inputs, mixed 0.85/0.72 placement training, filtered-spot re-rank (D-035) |
 | `scripts/37_check_test_like_ruler.py` | test-like validation (bursts at 0.72 / 0.75): profiles, and v1.6 / v1.7 re-scored (D-030) |
 | `scripts/25_analyse_failures.py` | which known queries fall outside the top 4, and why |
 | `scripts/26_try_keypoint_filter.py` | learned keypoint filter: exhaustive SIFT matching with and without it |
-| `scripts/27_tune_v1_7.py` | v1.7 tweaks (cluster clues, bagging, hyena weighting, thinned training, signed sqrt, 10 splits) |
+| `scripts/27_tune_v1_4.py` | v1.7 tweaks (cluster clues, bagging, hyena weighting, thinned training, signed sqrt, 10 splits) |
 | `scripts/28_try_opposite_side.py` | projection learned from opposite-side pairs, on hard cross-side queries |
 | `scripts/29_try_per_species.py` | per-species ranking settings, with the opposite-side projection for hyenas |
 | `scripts/30_try_mlp_embedding.py` | MLP hidden layer as a descriptor, then kNN |
@@ -242,26 +244,26 @@ Validation scores depend on the split, so each one names its setup. "40/60" is t
 
 | # | File | Model | Validation MAP@5 (weighted) | Public leaderboard | Tag |
 |---|---|---|---|---|---|
-| 1 | `submissions/01_v0.csv` | probe: `new_individual` for every photo (copy of `sample_submission.csv`) | 0.513 (40/60); equals the assumed new share | **0.31113** | to do |
+| 1 | `submissions/01_probe1.csv` | probe: `new_individual` for every photo (copy of `sample_submission.csv`) | 0.513 (40/60); equals the assumed new share | **0.31113** | to do |
 | 2 | `submissions/03_v1.csv` | v1 baseline | 0.841 ± 0.020 (40/60); 0.831 ± 0.012 (31/31); 0.809 / 0.830 (A→B / B→A) | **0.768** | to do |
-| 3 | `submissions/04_v1.4.csv` | v1.4: learned `new_individual` placement | 0.816 / 0.840 (A→B / B→A) | **0.78436** | to do |
-| 4 | `submissions/05_v1.5.csv` | v1.5: v1.4 plus lined-up spot counts | 0.830 / 0.854 (A→B / B→A) | **0.78742** | to do |
-| 5 | `submissions/06_v1.6.csv` | v1.6: LDA-fused ranking + sift placement | 0.844 / 0.866 (A→B / B→A) | **0.80290** | to do |
-| 6 | `submissions/07_v1.7.csv` | v1.7: + MLP blend, SIFT bonus, test twins, boosted placement | 0.871 / 0.889 (A→B / B→A) | **0.82790** | to do |
-| 7 | `submissions/08_v1.8.csv` | v1.8: + PLDA and filtered-spot placement inputs, 10 training splits | 0.874 / 0.891 (0.85 ruler); 0.803 / 0.842 (0.72 ruler) | **0.83486** | to do |
-| 8 | `submissions/02_v0.1.csv` | probe 2: `new_individual` for hyena photos, placeholder `probe_none` (never scores) for leopard photos | — | **0.17554** | to do |
-| 9 | `submissions/09_v1.9.csv` | v1.9: v1.8 with placement trained on 40% / 24% new (D-034) | 0.881 / 0.895 (0.85 ruler); 0.825 / 0.834 (0.72 ruler), on 40/24 splits | **0.82998** | to do |
-| 10 | `submissions/10_v2.0.csv` | v2.0: v1.8 + hubness inputs + filtered-spot re-rank, placement trained on 0.85 and 0.72 splits (D-035) | 0.873 / 0.887 (0.85 ruler); 0.823 / 0.842 (0.72 ruler) | **0.83815** | to do |
-| — | `submissions/11_v2.1.csv` | v2.1: exhaustive SIFT + first pseudo-catalogue | 0.8478 thinned | ≈ 0.84 | to do |
-| — | `submissions/12_v2.2.csv` | v2.2: + LightGBM LambdaRank | **0.8676** thinned | unrecorded | to do |
-| — | `submissions/13_v2.3.csv` | v2.3: 30 candidates (dropped) | 0.8683 thinned | 0.86 | to do |
-| — | `submissions/14_v2.5.csv` | v2.5: second pseudo-catalogue pass | **0.8700** thinned | ≈ 0.862 expected | to do |
-| — | `submissions/15_v2.7.csv` | v2.7: pairwise reranking + scratch novelty placement | **0.87359** thinned | **0.86809** | to do |
+| 3 | `submissions/04_v1.1.csv` | v1.4: learned `new_individual` placement | 0.816 / 0.840 (A→B / B→A) | **0.78436** | to do |
+| 4 | `submissions/05_v1.2.csv` | v1.5: v1.4 plus lined-up spot counts | 0.830 / 0.854 (A→B / B→A) | **0.78742** | to do |
+| 5 | `submissions/06_v1.3.csv` | v1.6: LDA-fused ranking + sift placement | 0.844 / 0.866 (A→B / B→A) | **0.80290** | to do |
+| 6 | `submissions/07_v1.4.csv` | v1.7: + MLP blend, SIFT bonus, test twins, boosted placement | 0.871 / 0.889 (A→B / B→A) | **0.82790** | to do |
+| 7 | `submissions/08_v1.5.csv` | v1.8: + PLDA and filtered-spot placement inputs, 10 training splits | 0.874 / 0.891 (0.85 ruler); 0.803 / 0.842 (0.72 ruler) | **0.83486** | to do |
+| 8 | `submissions/02_probe2.csv` | probe 2: `new_individual` for hyena photos, placeholder `probe_none` (never scores) for leopard photos | — | **0.17554** | to do |
+| 9 | `submissions/09_v1.5a.csv` | v1.9: v1.8 with placement trained on 40% / 24% new (D-034) | 0.881 / 0.895 (0.85 ruler); 0.825 / 0.834 (0.72 ruler), on 40/24 splits | **0.82998** | to do |
+| 10 | `submissions/10_v1.5b.csv` | v2.0: v1.8 + hubness inputs + filtered-spot re-rank, placement trained on 0.85 and 0.72 splits (D-035) | 0.873 / 0.887 (0.85 ruler); 0.823 / 0.842 (0.72 ruler) | **0.83815** | to do |
+| — | `submissions/11_v2.csv` | v2.1: exhaustive SIFT + first pseudo-catalogue | 0.8478 thinned | ≈ 0.84 | to do |
+| — | `submissions/12_v2.1.csv` | v2.2: + LightGBM LambdaRank | **0.8676** thinned | unrecorded | to do |
+| — | `submissions/13_v2.1a.csv` | v2.3: 30 candidates (dropped) | 0.8683 thinned | 0.86 | to do |
+| — | `submissions/14_v2.2.csv` | v2.5: second pseudo-catalogue pass | **0.8700** thinned | ≈ 0.862 expected | to do |
+| — | `submissions/15_v2.4.csv` | v2.7: pairwise reranking + scratch novelty placement | **0.87359** thinned | **0.86809** | to do |
 | — | (not kept) | v2.8 trial: pairwise-aware placement only (D-044) | 0.87441 thinned | 0.86587 | to do |
-| — | `submissions/16_v2.8.csv` | v2.8: 80/20 placement blend (D-045) | **0.87383** thinned | **0.87052** | to do |
-| — | `submissions/17_v2.9.csv` | v2.9: v2.8 + reverse-neighbour re-ranker inputs (D-046) | **0.8759** thinned (v2.8 0.8747, same machine) | **0.87308** | to do |
-| — | `submissions/18_v2.12.csv` | v2.12: v2.9 + spot distinctiveness (not uploaded) | 0.8763 thinned | — | — |
-| — | `submissions/19_v2.13.csv` | v2.13: v2.12 + within-class covariance whitening (D-047) | **0.8776** thinned | **0.87717** | to do |
+| — | `submissions/16_v2.5.csv` | v2.8: 80/20 placement blend (D-045) | **0.87383** thinned | **0.87052** | to do |
+| — | `submissions/17_v2.6.csv` | v2.9: v2.8 + reverse-neighbour re-ranker inputs (D-046) | **0.8759** thinned (v2.8 0.8747, same machine) | **0.87308** | to do |
+| — | `submissions/18_v2.7.csv` | v2.12: v2.9 + spot distinctiveness (not uploaded) | 0.8763 thinned | — | — |
+| — | `submissions/19_v3_first_run.csv` | v2.13: v2.12 + within-class covariance whitening (D-047) | **0.8776** thinned | **0.87717** | to do |
 
 v2.6 and v2.7 have local validation results in the next section. Their submission CSVs can be generated with the full SIFT cache, including test-image pairs.
 
@@ -373,7 +375,7 @@ Examples (validation query ids are train photos):
 
 These two checks keep v1's ranking and only ask whether a different threshold, or one per species, would do better now that we know about 31% of test photos are new.
 
-**v1.2: does the per-species share matter?** (`scripts/04_validate_v1_2.py`) The probe gives one overall share, not one per species. So v1.2 tries five plausible splits. For each, it tunes one shared threshold and a separate threshold per species on seeds 0–4, then reports on seeds 100–104 (weighted MAP@5). The splits are what-ifs, not estimates.
+**v1.2: does the per-species share matter?** (`scripts/04_check_threshold_shares.py`) The probe gives one overall share, not one per species. So v1.2 tries five plausible splits. For each, it tunes one shared threshold and a separate threshold per species on seeds 0–4, then reports on seeds 100–104 (weighted MAP@5). The splits are what-ifs, not estimates.
 
 | New share (hyena / leopard) | Overall new | v1 as is (0.525) | Hyena | Leopard | Tuned shared threshold | Tuned per-species thresholds H / L |
 |---|---:|---:|---:|---:|---:|---:|
@@ -383,7 +385,7 @@ These two checks keep v1's ranking and only ask whether a different threshold, o
 | 40% / 24% | 31.0% | 0.826 ± 0.019 | 0.853 ± 0.012 | 0.805 ± 0.032 | 0.495 → 0.829 ± 0.017 | 0.495 / 0.500 → 0.829 ± 0.017 |
 | 35% / 35% | 35.0% | 0.840 ± 0.018 | 0.843 ± 0.013 | 0.838 ± 0.026 | 0.495 → 0.840 ± 0.017 | 0.485 / 0.520 → 0.844 ± 0.017 |
 
-**v1.3: tune and report on different animals** (`scripts/05_validate_v1_3.py`, D-021), with the 31/31 split.
+**v1.3: tune and report on different animals** (`scripts/05_check_threshold_split.py`, D-021), with the 31/31 split.
 
 | Fold | v1 as is (0.525) | Tuned shared threshold | Tuned per-species thresholds H / L |
 |---|---:|---:|---:|
@@ -485,7 +487,7 @@ Every amount from 0.01 to 0.15 is flat or worse. The best on the tuning seeds is
 
 When the right animal is in the top 8 (92.2% of known queries), it has a median of 9 lined-up spots and the best wrong animal has 2. The right animal has strictly more lined-up spots 63.6% of the time. Replacing the cosine order throws that signal away and loses 0.06. A flat bonus keeps the cosine order and gains about 0.01. The next check asks v1.4 to use the count instead of a hand-set bonus.
 
-**v1.5: v1.4 plus lined-up spot counts** (`scripts/12_validate_v1_5.py`, `src/reid/models/v1_5.py`). v1's ranking is unchanged. For each of its top 4 animals, match the query against that animal's 3 closest catalogue photos and keep the best lined-up count. v1.4's logistic regression gets `log(1 + count)` for those four animals, and the gap between the first and the second, on top of the inputs in D-022. Trained on one half of the animals and scored on the other (D-021).
+**v1.5: v1.4 plus lined-up spot counts** (`scripts/12_validate_v1_2.py`, `src/reid/models/v1_5.py`). v1's ranking is unchanged. For each of its top 4 animals, match the query against that animal's 3 closest catalogue photos and keep the best lined-up count. v1.4's logistic regression gets `log(1 + count)` for those four animals, and the gap between the first and the second, on top of the inputs in D-022. Trained on one half of the animals and scored on the other (D-021).
 
 | Fold | v1 | v1.4 | v1.4 + spots | Spots against v1.4 |
 |---|---:|---:|---:|---:|
@@ -511,7 +513,7 @@ On the report half the known-animal scores are 0.776 ± 0.017 and 0.815 ± 0.022
 | 256/128/0.5 | 0.824 ± 0.017 | 0.857 ± 0.021 | +0.017 / +0.016 |
 | **512/128/0.5** | **0.826 ± 0.016** | **0.863 ± 0.021** | **+0.020 / +0.023** |
 
-**LDA ranking + v1.4 placement** (`scripts/15_try_lda_v1_4.py`). Five report seeds. Nearby α and dims do not beat 512/128/α=0.5 once v1.4 places `new_individual`.
+**LDA ranking + v1.4 placement** (`scripts/15_try_lda_v1_1.py`). Five report seeds. Nearby α and dims do not beat 512/128/α=0.5 once v1.4 places `new_individual`.
 
 | config | A→B v1-place / v1.4-place | B→A v1-place / v1.4-place |
 |---|---:|---:|
@@ -522,14 +524,14 @@ On the report half the known-animal scores are 0.776 ± 0.017 and 0.815 ± 0.022
 | lda 768/128/α=0.50 | 0.815 ± 0.020 / 0.830 ± 0.019 | 0.846 ± 0.017 / 0.859 ± 0.017 |
 | lda 512/200/α=0.50 | 0.813 ± 0.020 / 0.835 ± 0.016 | 0.842 ± 0.017 / 0.858 ± 0.018 |
 
-**Kept model** (`scripts/20_validate_v1_6.py`). Five report seeds. Adding v1.5's lined-up SIFT counts into the placement model is the extra +0.010 / +0.008 on top of LDA+v1.4.
+**Kept model** (`scripts/20_validate_v1_3.py`). Five report seeds. Adding v1.5's lined-up SIFT counts into the placement model is the extra +0.010 / +0.008 on top of LDA+v1.4.
 
 | Fold (D-021, 31/31) | v1 | v1.4 | v1.5 | LDA ranking+v1.4 | **v1.6 (LDA + sift placement)** |
 |---|---:|---:|---:|---:|---:|
 | A tune / B report | 0.809 | 0.816 | 0.830 | 0.834 ± 0.020 | **0.844 ± 0.012** |
 | B tune / A report | 0.830 | 0.840 | 0.854 | 0.858 ± 0.015 | **0.866 ± 0.012** |
 
-Known / new on the report half for v1.6: 0.797 / 0.945 (A→B) and 0.832 / 0.947 (B→A). About **+0.014** over v1.5 on both folds. Submission #5: `python3 scripts/13_make_submission.py v1.6` → `submissions/06_v1.6.csv`.
+Known / new on the report half for v1.6: 0.797 / 0.945 (A→B) and 0.832 / 0.947 (B→A). About **+0.014** over v1.5 on both folds. Submission #5: `python3 scripts/13_make_submission.py v1.6` → `submissions/06_v1.3.csv`.
 
 **Honesty about 0.85.** Public LB for v1.5 is 0.787 against a local ~0.84 (gap ≈ 0.05). If that gap holds, v1.6's local ~0.85 implies public ≈ **0.80**, not 0.85.
 
@@ -628,7 +630,7 @@ Placement-only extras on A→B (same fused ranking): harder hold-outs at tune_fr
 
 **Tuning the MLP blend** (one-off sweep, seeds 0–2 to choose and 100–102 to report; plain threshold placement). On top of v1.6, every MLP setting tried (512 or 1,024 hidden units, regularisation 1e-4 to 1e-2, PCA 256 or 512 or LDA input, an average of 3 MLPs) landed between 0.845 and 0.850 against v1.6's 0.843, so the setting hardly matters. Weights of 0.10–0.20 and square-root probabilities were best. On plain v1 the same blend gains more (about +0.014), because much of what it adds overlaps with LDA.
 
-**Validation** (`scripts/24_validate_v1_7.py`). D-021 folds, 31/31, five training and five report seeds, every row on the same splits; change is paired per seed.
+**Validation** (`scripts/24_validate_v1_4.py`). D-021 folds, 31/31, five training and five report seeds, every row on the same splits; change is paired per seed.
 
 | Model | A→B | B→A | Change vs v1.6 (A→B / B→A) |
 |---|---:|---:|---:|
@@ -674,7 +676,7 @@ By main cause: **no catalogue photo with the same viewpoint 46%** (mostly leopar
 | Idea | Script | Result |
 |---|---|---|
 | Keypoint filter as the basis of a SIFT-first system: logistic or boosted model on RootSIFT + position, learned from same-animal inliers | `26_try_keypoint_filter.py` | Keypoint AUC 0.60–0.64. Exhaustive matching on hard queries gets worse (right animal 1st 17% → 14% → 6% keeping 50% / 30%), but new animals' false matches drop sharply (10+ spots with a wrong animal: 63% → 9%). **Not a ranker; used as a placement input in v1.8.** |
-| Cluster clues, bagged placement, hyena-weighted placement, placement trained on twin-thinned splits, signed square root, 10 training splits | `27_tune_v1_7.py` | All within ±0.004 of v1.7 on normal and twin-thinned splits. Only 10 training splits is positive on every split (+0.001 to +0.002); used in v1.8. |
+| Cluster clues, bagged placement, hyena-weighted placement, placement trained on twin-thinned splits, signed square root, 10 training splits | `27_tune_v1_4.py` | All within ±0.004 of v1.7 on normal and twin-thinned splits. Only 10 training splits is positive on every split (+0.001 to +0.002); used in v1.8. |
 | Opposite-side projection (LDA from same-animal left–right pairs only) | `28_try_opposite_side.py` | Hard hyena queries (animal has only opposite-side photos): right animal 1st 19–26% → 35–41%. Leopards: no gain. Too few such queries to matter overall. |
 | Per-species settings, with the opposite-side projection for hyenas | `29_try_per_species.py` | v1.7's shared settings are best for both species (opposite-side for hyenas −0.001). |
 | MLP hidden layer as a learned descriptor, then kNN | `30_try_mlp_embedding.py` | Alone about equal to v1; +0.002 on top of v1.6. |
@@ -688,7 +690,7 @@ By main cause: **no catalogue photo with the same viewpoint 46%** (mostly leopar
 1. **PLDA scores.** Probabilistic LDA models each animal as an identity point with photos scattered around it, and gives a likelihood ratio "this photo belongs to this animal" against "it is a new animal". Each animal is enrolled once per side (left / right / other). The inputs are the scores of the top 5 animals, the best score over all animals and its margin over the second best. As a ranker PLDA is worse than v1.6, but its new-vs-known signal is different from cosine's (§4, checks after v1.7).
 2. **Filtered spot counts.** A keypoint filter, learned from catalogue photos only, keeps the half of each photo's keypoints that look most like coat spots. Lined-up spots are then counted against the top 4 animals' 3 closest photos. With the filter, a new animal reaches 10+ spots with a wrong animal 9% of the time instead of 63%, so a high filtered count is strong evidence for a known animal.
 
-**Validation** (`scripts/33_validate_v1_8.py`). D-021 folds, five report seeds, paired against v1.7 on identical splits, on both rulers (D-030). The keypoint filter for fold X→Y is trained only on catalogue photos of half X.
+**Validation** (`scripts/33_validate_v1_5.py`). D-021 folds, five report seeds, paired against v1.7 on identical splits, on both rulers (D-030). The keypoint filter for fold X→Y is trained only on catalogue photos of half X.
 
 | Model | 0.85 A→B | 0.85 B→A | Change (0.85) | 0.72 A→B | 0.72 B→A | **Change (0.72, ≈ Kaggle)** |
 |---|---:|---:|---:|---:|---:|---:|
@@ -701,13 +703,13 @@ How the pieces add up (same splits; from the run that chose them, change on the 
 - **Expected Kaggle score: about 0.833–0.838** (v1.7 0.828 + the 0.72-ruler gain of about +0.009), within Kaggle's ±0.01 noise.
 - **Public leaderboard (2026-11-24): 0.83486**, which is **+0.007** over v1.7's 0.82790, in line with the test-like ruler's prediction. Compared with v1.7, the first guess changes on 3.9% of test rows; `new_individual` goes first for 41.5% of rows (v1.7: 41.9%). **v1.8 is our best model.**
 
-**Settings sweep** (`scripts/34_tune_v1_8.py`, paired against v1.8). Learning rate and number of trees, tree size (7 or 31 leaves), leaf size with stronger L2, keeping 30% of keypoints instead of 50%, and PLDA with 100 or 250 dimensions all land within ±0.003 of v1.8 on both rulers, and none gains on both halves. v1.8's settings stay.
+**Settings sweep** (`scripts/34_tune_v1_5.py`, paired against v1.8). Learning rate and number of trees, tree size (7 or 31 leaves), leaf size with stronger L2, keeping 30% of keypoints instead of 50%, and PLDA with 100 or 250 dimensions all land within ±0.003 of v1.8 on both rulers, and none gains on both halves. v1.8's settings stay.
 
 ### v1.9: placement trained on the measured per-species new shares
 
 **What changes** (D-034). Probe 2 (D-033) measured about **40% new hyenas and 24% new leopards** on the test, where every model since v1.4 learned from splits with 31% of each. v1.9 is v1.8 with its placement model trained on 40% / 24% splits. Nothing else changes.
 
-**Validation** (`scripts/38_validate_v1_9.py`). Report splits use the measured 40% / 24% mix; D-021 folds; paired.
+**Validation** (`scripts/38_validate_v1_5a.py`). Report splits use the measured 40% / 24% mix; D-021 folds; paired.
 
 | Placement trained on | 0.85 A→B | 0.85 B→A | 0.72 A→B | 0.72 B→A | Change 0.85 | **Change 0.72 (≈ Kaggle)** |
 |---|---:|---:|---:|---:|---:|---:|
@@ -721,7 +723,7 @@ How the pieces add up (same splits; from the run that chose them, change on the 
 
 ### v2.0: hubness inputs, filtered-spot re-rank, placement trained on mixed splits
 
-**Ideas tested** (`scripts/39_validate_v2_0.py`, paired against v1.8, 31/31 splits, both rulers):
+**Ideas tested** (`scripts/39_validate_v1_5b.py`, paired against v1.8, 31/31 splits, both rulers):
 
 | Row | Change 0.85 (A→B / B→A) | Change 0.72, ≈ Kaggle (A→B / B→A) |
 |---|---:|---:|
@@ -934,7 +936,7 @@ Rules for this log:
   - `src/reid/models/` now also holds `v1_4_new_rank.py`. From v1.5 it also holds `v1_5.py`.
   - Numbering: 0x = data, 1x = validation of a model, 20 = submissions.
 - **Note (2026-11-23):** `scripts/` also holds 14–19 and 21–31. `src/reid/models/` also holds `v1_4_new_rank.py`, `v1_5.py`, `v2_lda.py` (v1.6). The kept CSVs are submissions #1–#5.
-- **Note (2026-11-28, cleanup):** Removed files with no further use: `site/` (run tracker for the lab servers), `notes/approaches_summary.md` (24 Nov summary, superseded by this document and `notes/EXPERIMENTS.md`), and `experiments/BACKLOG.md`, `registry.json`, `TEMPLATE.md`, `I001_multi_machine_handoff.md` (stale; the inlier checksum is in `experiments/PROTOCOLS.md`). Renamed for unique, consistent names: scripts 34 `tune_v1_8` → `34_tune_v1_8.py`, 35 `validate_species_share` → `38_validate_v1_9.py`, `52_v1_7_tweak_sweep.py` → `27_tune_v1_7.py`, `42_score_local_holdout.py` → `42_score_holdout_csv.py` (it scores a CSV; 43 runs a model), `experiments/neighbor-rerank-2026-11-24.csv` → `experiments/v1_8_neighbor_rerank.csv`, `notes/overview.md` → `notes/OVERVIEW.md`. `src/reid/` module names and submission CSV names are unchanged: the notebooks and saved-model checks depend on the module names, and the CSV names are what Kaggle shows.
+- **Note (2026-11-28, cleanup):** Removed files with no further use: `site/` (run tracker for the lab servers), `notes/approaches_summary.md` (24 Nov summary, superseded by this document and `notes/EXPERIMENTS.md`), and `experiments/BACKLOG.md`, `registry.json`, `TEMPLATE.md`, `I001_multi_machine_handoff.md` (stale; the inlier checksum is in `experiments/PROTOCOLS.md`). Renamed for unique, consistent names: scripts 34 `tune_v1_8` → `34_tune_v1_5.py`, 35 `validate_species_share` → `38_validate_v1_5a.py`, `52_v1_7_tweak_sweep.py` → `27_tune_v1_4.py`, `42_score_local_holdout.py` → `42_score_holdout_csv.py` (it scores a CSV; 43 runs a model), `experiments/neighbor-rerank-2026-11-24.csv` → `experiments/v1_8_neighbor_rerank.csv`, `notes/overview.md` → `notes/OVERVIEW.md`. `src/reid/` module names and submission CSV names are unchanged: the notebooks and saved-model checks depend on the module names, and the CSV names are what Kaggle shows.
 - **Why:**
   - Plain `.py` files give clean per-person diffs [INSTR 3].
   - The one-document rule (D-013).
@@ -1035,7 +1037,7 @@ Rules for this log:
 - **Status:** proposed (built by the team; team to accept). Whether it counts as one of the three versions is Q-14.
 
 **D-023 · 2026-11-23 · Checks after v1.4 stay local; the spot-count model is the one that gained**
-- **Decision:** Record the six checks in §4, "Checks after v1.4". Do not submit any of them yet. The only one that gained is v1.4 plus lined-up SIFT spot counts (`scripts/12_validate_v1_5.py`): about +0.014 on both D-021 folds, on top of v1.4. Grouping unlabelled queries, temporary names, background subtraction, and a fixed same-side bonus or penalty are dropped.
+- **Decision:** Record the six checks in §4, "Checks after v1.4". Do not submit any of them yet. The only one that gained is v1.4 plus lined-up SIFT spot counts (`scripts/12_validate_v1_2.py`): about +0.014 on both D-021 folds, on top of v1.4. Grouping unlabelled queries, temporary names, background subtraction, and a fixed same-side bonus or penalty are dropped.
 - **Why:**
   - The dropped checks were flat or worse on the 31/31 report seeds (§4).
   - The spot count is a match of the provided SIFT keypoints (ratio test and a geometric check), which is allowed [PS p.11]. It is not a feature computed from an image.
@@ -1045,7 +1047,7 @@ Rules for this log:
 - **Status:** replaced by D-024
 
 **D-024 · 2026-11-23 · Submit the spot-count model as submission #4**
-- **Decision:** Call the spot-count model v1.5, not v2, and upload it as submission #4. The file is `submissions/05_v1.5.csv`, written by `python3 scripts/13_make_submission.py v1.5`, in the same way as submissions #1–#3. Training uses the same five splits as submission #3 (seeds 0–4, 31% new). The five checks that did not gain stay dropped and are not submitted.
+- **Decision:** Call the spot-count model v1.5, not v2, and upload it as submission #4. The file is `submissions/05_v1.2.csv`, written by `python3 scripts/13_make_submission.py v1.5`, in the same way as submissions #1–#3. Training uses the same five splits as submission #3 (seeds 0–4, 31% new). The five checks that did not gain stay dropped and are not submitted.
 - **Why:** It is the only check after v1.4 that gained, about +0.014 on both D-021 folds (§4). The animal order is still v1's, same as v1.4, so the v1.x series fits. v2 stays free for a model that changes the similarity scores (Q-14).
 - **Alternatives:**
   - Name it v2 now. That would use up the next full version on a placement change.
@@ -1058,7 +1060,7 @@ Rules for this log:
 - **Status:** replaced by D-027 (renamed v1.6)
 
 **D-027 · 2026-11-23 · Call the LDA model v1.6, keep it as submission #5**
-- **Decision:** The PCA→LDA fused ranking is **v1.6**, not v2. The file is `submissions/06_v1.6.csv`, written by `python3 scripts/13_make_submission.py v1.6`. Local MAP@5 0.844 / 0.866 on the D-021 folds. Shared code still lives in `src/reid/models/v2_lda.py`.
+- **Decision:** The PCA→LDA fused ranking is **v1.6**, not v2. The file is `submissions/06_v1.3.csv`, written by `python3 scripts/13_make_submission.py v1.6`. Local MAP@5 0.844 / 0.866 on the D-021 folds. Shared code still lives in `src/reid/models/v2_lda.py`.
 - **Why:** Keep the v1.x series. This is the ranking change with a real local gain.
 - **Result (2026-11-23):** submission #5, public score 0.80290 (v1.5: 0.78742).
 - **Status:** proposed
@@ -1074,7 +1076,7 @@ Rules for this log:
 - **Status:** accepted by Aryan on 2026-11-24; the rest of the team to confirm
 
 **D-029 · 2026-11-24 · v1.7 = v1.6 + MLP blend + SIFT bonus + test twins + boosted placement; submission #6**
-- **Decision:** Submission #6 is `submissions/07_v1.7.csv`, written by `python3 scripts/13_make_submission.py v1.7`. All model code is in `src/reid/models/v1_7.py`, the same module `scripts/24_validate_v1_7.py` validates, so the validated code is the submitted code.
+- **Decision:** Submission #6 is `submissions/07_v1.4.csv`, written by `python3 scripts/13_make_submission.py v1.7`. All model code is in `src/reid/models/v1_7.py`, the same module `scripts/24_validate_v1_4.py` validates, so the validated code is the submitted code.
 - **Why:** +0.027 / +0.022 over v1.6 on the D-021 folds, gaining on every seed in both directions (§4, v1.7). Each addition was measured on its own first.
 - **Alternatives:**
   - logistic or MLP placement: 0.003–0.006 lower
@@ -1096,7 +1098,7 @@ Rules for this log:
 - **Status:** proposed (team to accept)
 
 **D-031 · 2026-11-24 · v1.8 = v1.7 + PLDA and filtered-spot placement inputs, 10 training splits; submission #7**
-- **Decision:** Submission #7 is `submissions/08_v1.8.csv`, written by `python3 scripts/13_make_submission.py v1.8` from `src/reid/models/v1_8.py`, the module `scripts/33_validate_v1_8.py` validates. The ranking is unchanged from v1.7. For the submission, the keypoint filter learns from all training photos, never test photos.
+- **Decision:** Submission #7 is `submissions/08_v1.5.csv`, written by `python3 scripts/13_make_submission.py v1.8` from `src/reid/models/v1_8.py`, the module `scripts/33_validate_v1_5.py` validates. The ranking is unchanged from v1.7. For the submission, the keypoint filter learns from all training photos, never test photos.
 - **Why:** It beats v1.7 on both folds and both rulers: +0.003 / +0.002 on the 0.85 split, +0.008 / +0.010 on the 0.72 split, which tracks Kaggle (§4, v1.8).
 - **Alternatives:**
   - only PLDA inputs or only filtered spots: each gains on one fold only
@@ -1114,15 +1116,15 @@ Rules for this log:
 - **Status:** dropped
 
 **D-033 · 2026-11-24 · Probe 2: measure the new-animal share per species**
-- **Decision:** Submission #8 (`submissions/02_v0.1.csv`, `python3 scripts/13_make_submission.py probe-hyena`) gives `new_individual` to every hyena photo and a placeholder label to every leopard photo. A label that is not a training identity "simply never counts as correct" [PS p.10], so leopard rows score 0 and the public score equals (new hyenas) ÷ (all public photos).
+- **Decision:** Submission #8 (`submissions/02_probe2.csv`, `python3 scripts/13_make_submission.py probe-hyena`) gives `new_individual` to every hyena photo and a placeholder label to every leopard photo. A label that is not a training identity "simply never counts as correct" [PS p.10], so leopard rows score 0 and the public score equals (new hyenas) ÷ (all public photos).
 - **Result:** public score 0.17554. Hyena new share ≈ 0.17554 ÷ 0.436 ≈ **40%**; leopard new share ≈ (0.31113 − 0.17554) ÷ 0.564 ≈ **24%**. Each is about ±0.04, because the public slice is a random 30% of test.
 - **Why:** since D-020 every model learned to place `new_individual` as if both species were 31% new. If the true shares differ, the decision is miscalibrated per species. This is estimating a base rate (prior or label-shift correction) from one aggregate number, like probe #1 (D-018). It reveals nothing about individual photos.
 - **Alternatives:** keep 31% for both (now known to be off by about ±8 points per species); guess the split from validation (the v1.2 check showed several splits fit 31% overall).
-- **Next:** retrain the placement model on 40% / 24% splits and validate on 40% / 24% report splits against v1.8 as is (`scripts/38_validate_v1_9.py`).
+- **Next:** retrain the placement model on 40% / 24% splits and validate on 40% / 24% report splits against v1.8 as is (`scripts/38_validate_v1_5a.py`).
 - **Status:** proposed (team to accept)
 
 **D-034 · 2026-11-24 · v1.9 = v1.8 with placement trained on 40% new hyenas / 24% new leopards; submission #9**
-- **Decision:** `submissions/09_v1.9.csv`, written by `python3 scripts/13_make_submission.py v1.9` (the v1.8 code with `MEASURED_NEW_SHARE`). Upload on 25 Nov; 24 Nov's three slots are used.
+- **Decision:** `submissions/09_v1.5a.csv`, written by `python3 scripts/13_make_submission.py v1.9` (the v1.8 code with `MEASURED_NEW_SHARE`). Upload on 25 Nov; 24 Nov's three slots are used.
 - **Why:** Probe 2 (D-033) measured the shares. On 40/24 report splits, retraining gains +0.010 / +0.001 on the test-like ruler and +0.000 / +0.001 on the old one, never negative (§4, v1.9).
 - **Alternatives:** keep v1.8's 31% / 31% (calibrated to a share now known to be off); per-species thresholds (no reliable gain in v1.2, but those were tuned on assumed shares).
 - **Final-upload rule:** as D-031. Take whichever of v1.8 and v1.9 is better on validation, unless its public score is clearly lower (more than about 0.01).
@@ -1130,8 +1132,8 @@ Rules for this log:
 - **Status:** proposed, then rejected by its own result (v1.8 kept)
 
 **D-035 · 2026-11-25 · v2.0 = v1.8 + hubness inputs + filtered-spot re-rank, placement trained on 0.85 and 0.72 splits; submission #10**
-- **Decision:** `submissions/10_v2.0.csv`, written by `python3 scripts/13_make_submission.py v2.0` from `src/reid/models/v2_0.py`. Final upload on 27 Nov: v2.0, with v1.8 as the fallback. *Superseded by D-046.*
-- **Why:** Locally, the test-like ruler (which tracks Kaggle) gains +0.020 / −0.001 and the old ruler −0.001 / −0.003 (`scripts/39_validate_v2_0.py`). Since the rulers disagreed, Kaggle decided: 0.83815 against v1.8's 0.83486. The two files differ on only about 5% of rows, so the +0.003 is suggestive rather than proof, but Kaggle and the test-like ruler point the same way.
+- **Decision:** `submissions/10_v1.5b.csv`, written by `python3 scripts/13_make_submission.py v2.0` from `src/reid/models/v2_0.py`. Final upload on 27 Nov: v2.0, with v1.8 as the fallback. *Superseded by D-046.*
+- **Why:** Locally, the test-like ruler (which tracks Kaggle) gains +0.020 / −0.001 and the old ruler −0.001 / −0.003 (`scripts/39_validate_v1_5b.py`). Since the rulers disagreed, Kaggle decided: 0.83815 against v1.8's 0.83486. The two files differ on only about 5% of rows, so the +0.003 is suggestive rather than proof, but Kaggle and the test-like ruler point the same way.
 - **Alternatives:** keep v1.8 (consistent on both rulers, 0.003 lower on Kaggle); keep only the filtered re-rank (+0.004 / −0.001 on the test-like ruler, not uploaded).
 - **Status:** proposed (team to accept)
 
@@ -1154,7 +1156,7 @@ Rules for this log:
 - **Status:** proposed (team to accept)
 
 **D-041 · 2026-11-24 · v2.1 = v2 + pseudo-catalogue, MLP blend, cluster/side placement inputs**
-- **Decision:** `submissions/11_v2.1.csv` from `python3 scripts/13_make_submission.py
+- **Decision:** `submissions/11_v2.csv` from `python3 scripts/13_make_submission.py
   v2.1`, using the inlier table from `python3 -m reid.sift_allpairs`. Fitted models are saved to
   `models/v2.1/`. Slot #8 on Kaggle was already probe 2 (`sub-08-v0.1`).
 - **Why:** 0.845 / 0.866 (mean 0.856) vs v2 0.841, gains on both folds; first change that raises top-4
@@ -1163,7 +1165,7 @@ Rules for this log:
 - **Status:** accepted. Numpy validation 0.8555. Public ≈ 0.84.
 
 **D-036 · 2026-11-24 · v2.2 = v2.1 + learned candidate re-ranker (`sub-09-v2.2`)**
-- **Decision:** `submissions/12_v2.2.csv` from `python3 scripts/13_make_submission.py v2.2`. The 20 best
+- **Decision:** `submissions/12_v2.1.csv` from `python3 scripts/13_make_submission.py v2.2`. The 20 best
   animals of v2.1 are re-ordered by a LightGBM `LGBMRanker` (15 leaves, truncation 5, 400 trees) trained on 10
   splits of train; placement is trained on splits re-ranked out-of-fold. Models in `models/v2.2/`.
 - **Why:** numpy validation 0.8675 / 0.8781 (mean 0.8728) vs v2.1 0.8555; thinned 0.8676 vs 0.8478. Known rank-1
@@ -1187,7 +1189,7 @@ Rules for this log:
 
 **D-038 · 2026-11-25 · v2.5 = v2.2 + second pseudo-catalogue pass; submission #12 recommended**
 - **Registry correction:** this decision was previously also labeled D-037; the local-set decision keeps D-037.
-- **Decision:** `submissions/14_v2.5.csv` from `python3 scripts/13_make_submission.py v2.5`. Pass 1 is
+- **Decision:** `submissions/14_v2.2.csv` from `python3 scripts/13_make_submission.py v2.5`. Pass 1 is
   v2.2; photos whose placement P(top-1 right) ≥ 0.8 become extra catalogue photos of their top animal; pass 2 refits
   the re-ranker and placement on the new evidence. All pass-1 sets for training splits are cross-fitted.
 - **Why:** thinned ruler: 0.8702 / 0.8698 (0.8700) vs v2.2 0.8673 / 0.8678 (0.8676), better on both halves.
@@ -1224,7 +1226,7 @@ Rules for this log:
 - **Result:** 0.87383 local MAP@5 and 0.87052 public MAP@5.
 
 **D-046 · 2026-11-26 · v2.9 = v2.8 + reverse-neighbour re-ranker inputs; final upload**
-- **Decision:** `submissions/17_v2.9.csv` from `python3 scripts/13_make_submission.py v2.9`. Five inputs
+- **Decision:** `submissions/17_v2.6.csv` from `python3 scripts/13_make_submission.py v2.9`. Five inputs
   per candidate animal for the LambdaRank re-ranker, from the photo scores v2.1 already builds: CSLS-corrected score
   (v2.0's hubness idea, now in the ranking), reverse rank, k-reciprocal photo count, claim count, same-flank best score.
   **Final upload on 27 Nov: v2.9**, fallback v2.8 (`sub-16`). Replaces D-035's choice.
@@ -1234,7 +1236,7 @@ Rules for this log:
 - **Status:** proposed (team to accept). *Superseded by D-047.*
 
 **D-047 · 2026-11-27 · v2.13 is the final upload; the report shows v1 → v2.1 → v2.13**
-- **Decision:** final Kaggle upload `submissions/19_v2.13.csv` (v2.12's spot distinctiveness + within-class
+- **Decision:** final Kaggle upload `submissions/19_v3_first_run.csv` (v2.12's spot distinctiveness + within-class
   covariance whitening). The report notebook regenerates three models: Model 1 baseline (v1), Model 2 evidence fusion
   (v2.1), Model 3 learned re-ranking (v2.13), via the trimmed runner `../scripts/02_build_model.py`.
 - **Why:** thinned ruler 0.8776 vs v2.9's 0.8747–0.8759; public 0.87717 vs 0.87308. v2.13 builds directly on v2.1's code,

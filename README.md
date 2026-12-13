@@ -16,8 +16,10 @@ Scored with MAP@5: 1 point if the right answer is the first guess, 1/2 if second
 | | Model | Idea | Kaggle public MAP@5 |
 |---|---|---|---:|
 | | v1, baseline | Cosine nearest neighbour; `new_individual` first when the best match is below a fixed threshold | 0.76892 |
-| | v2.1, evidence fusion | PCA→LDA similarity, SIFT matches against every photo, an MLP, a pseudo-catalogue, and a learned decision on where `new_individual` goes | 0.84707 |
-| **★** | **v2.13, final** | **A LightGBM LambdaRank model re-orders the 20 best candidates using per-animal evidence; refined new/known placement** | **0.88238** |
+| | v2, evidence fusion | PCA→LDA similarity, SIFT matches against every photo, an MLP, a pseudo-catalogue, and a learned decision on where `new_individual` goes | 0.84707 |
+| **★** | **v3, final** | **A LightGBM LambdaRank model re-orders the 20 best candidates using per-animal evidence; refined new/known placement** | **0.88238** |
+
+**Version numbers:** v1, v2 and v3 are the three models. The steps between them are numbered v1.1, v1.2 … and v2.1, v2.2 …, and a letter (v2.1a) marks a side branch we tried and didn't carry forward.
 
 The final model adds 0.113 over the baseline. On our local validation it puts `new_individual` first for 91.5% of new animals and the right animal first for 85.5% of known ones.
 
@@ -53,14 +55,14 @@ You need the competition data, which this repository does not include. Put it in
 ```bash
 pip install -r requirements.txt
 
-python3 scripts/01_match_sift.py            # 1. match SIFT spots between all same-species photo pairs
-                                            #    (slow: about an hour on 64 cores; cached in cache/)
-python3 scripts/02_build_model.py v2.13     # 2. train the final model and write outputs/v2.13.csv
-python3 scripts/03_validate.py              # 3. score v2.13 locally on the thinned ruler
+python3 scripts/01_match_sift.py        # 1. match SIFT spots between all same-species photo pairs
+                                        #    (slow: about an hour on 64 cores; cached in cache/)
+python3 scripts/02_build_model.py v3    # 2. train the final model and write outputs/v3.csv
+python3 scripts/03_validate.py          # 3. score v3 locally on the thinned ruler
 
-python3 scripts/02_build_model.py v1        # the baselines, for comparison
-python3 scripts/02_build_model.py v2.1
-python3 scripts/02_build_model.py check submissions/v2.13.csv   # check a submission file's format
+python3 scripts/02_build_model.py v1    # the baselines, for comparison
+python3 scripts/02_build_model.py v2
+python3 scripts/02_build_model.py check submissions/v3.csv   # check a submission file's format
 ```
 
 Fitted models are saved to `models/<version>/models.pkl` and reused while the code, data and library versions match. `--mode train` only fits; `--mode infer` only predicts.
@@ -90,7 +92,7 @@ src/reid/
     new_placement.py        where to insert new_individual (expected MAP@5)
     pairwise_ranker.py      "right animal vs strongest rival" preferences
     novelty_features.py     extra new-versus-known evidence
-submissions/v2.13.csv       the final Kaggle submission (public MAP@5 0.88238)
+submissions/v3.csv          the final Kaggle submission (public MAP@5 0.88238)
 docs/                       method and experiment history
 archive/                    everything else from the course project (see archive/README.md)
 ```

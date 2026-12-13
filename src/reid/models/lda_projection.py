@@ -1,6 +1,6 @@
-"""v1.6: supervised linear projection (PCA → LDA) then v1-style ranking.
+"""v1.3: supervised linear projection (PCA → LDA) then v1-style ranking.
 
-(Module filename kept as lda_projection.py; the model version is v1.6.)
+(Module filename kept as lda_projection.py; the model version is v1.3.)
 
 Fits a projection per species on gallery photos so same-animal descriptors sit
 closer together. Queries and gallery are projected, L2-normalised, and ranked

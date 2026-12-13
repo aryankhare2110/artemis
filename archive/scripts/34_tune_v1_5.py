@@ -2,7 +2,7 @@
 
 Run from the repository root:
 
-    python3 scripts/34_tune_v1_8.py
+    python3 scripts/34_tune_v1_5.py
 
 Rows change one setting each:
   - boosted-tree placement: learning rate / number of trees, tree size, leaf size, L2

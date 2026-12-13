@@ -2,7 +2,7 @@
 
 Run from the repository root:
 
-    python3 scripts/39_validate_v2_0.py
+    python3 scripts/39_validate_v1_5b.py
 
 Rows:
   1. v1.8

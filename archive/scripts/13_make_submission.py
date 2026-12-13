@@ -48,30 +48,30 @@ from reid.models import v1_4_new_rank, v1_5, v1_7, v1_8, v1_knn, v2, v2_0, v2_ld
 from reid.validation import make_split, near_duplicate_groups  # noqa: E402
 
 SUBMISSIONS = ROOT / "submissions"
-PROBE_FILE = SUBMISSIONS / "01_v0.csv"
-PROBE_HYENA_FILE = SUBMISSIONS / "02_v0.1.csv"
+PROBE_FILE = SUBMISSIONS / "01_probe1.csv"
+PROBE_HYENA_FILE = SUBMISSIONS / "02_probe2.csv"
 V1_FILE = SUBMISSIONS / "03_v1.csv"
-V1_4_FILE = SUBMISSIONS / "04_v1.4.csv"
-V1_5_FILE = SUBMISSIONS / "05_v1.5.csv"
-V1_6_FILE = SUBMISSIONS / "06_v1.6.csv"
-V1_7_FILE = SUBMISSIONS / "07_v1.7.csv"
-V1_8_FILE = SUBMISSIONS / "08_v1.8.csv"
-V1_9_FILE = SUBMISSIONS / "09_v1.9.csv"
-V2_0_FILE = SUBMISSIONS / "10_v2.0.csv"
+V1_4_FILE = SUBMISSIONS / "04_v1.1.csv"
+V1_5_FILE = SUBMISSIONS / "05_v1.2.csv"
+V1_6_FILE = SUBMISSIONS / "06_v1.3.csv"
+V1_7_FILE = SUBMISSIONS / "07_v1.4.csv"
+V1_8_FILE = SUBMISSIONS / "08_v1.5.csv"
+V1_9_FILE = SUBMISSIONS / "09_v1.5a.csv"
+V2_0_FILE = SUBMISSIONS / "10_v1.5b.csv"
 V2_FILE = SUBMISSIONS / "sub-08-v2-2026-11-24.csv"
-V2_1_FILE = SUBMISSIONS / "11_v2.1.csv"
-V2_2_FILE = SUBMISSIONS / "12_v2.2.csv"
-V2_3_FILE = SUBMISSIONS / "13_v2.3.csv"
+V2_1_FILE = SUBMISSIONS / "11_v2.csv"
+V2_2_FILE = SUBMISSIONS / "12_v2.1.csv"
+V2_3_FILE = SUBMISSIONS / "13_v2.1a.csv"
 V2_4_FILE = SUBMISSIONS / "sub-11-v2.4-2026-11-25.csv"
-V2_5_FILE = SUBMISSIONS / "14_v2.5.csv"
+V2_5_FILE = SUBMISSIONS / "14_v2.2.csv"
 V2_6_FILE = SUBMISSIONS / "sub-13-v2.6-2026-11-26.csv"
-V2_7_FILE = SUBMISSIONS / "15_v2.7.csv"
-V2_8_FILE = SUBMISSIONS / "16_v2.8.csv"
-V2_9_FILE = SUBMISSIONS / "17_v2.9.csv"
+V2_7_FILE = SUBMISSIONS / "15_v2.4.csv"
+V2_8_FILE = SUBMISSIONS / "16_v2.5.csv"
+V2_9_FILE = SUBMISSIONS / "17_v2.6.csv"
 V2_10_FILE = SUBMISSIONS / "sub-18-v2.10-2026-11-26.csv"
 V2_11_FILE = SUBMISSIONS / "sub-18-v2.11-2026-11-26.csv"
-V2_12_FILE = SUBMISSIONS / "18_v2.12.csv"
-V2_13_FILE = SUBMISSIONS / "19_v2.13.csv"
+V2_12_FILE = SUBMISSIONS / "18_v2.7.csv"
+V2_13_FILE = SUBMISSIONS / "19_v3_first_run.csv"
 MODELS = ROOT / "models"
 INLIERS = ROOT / "cache" / "sift_inliers_r0.8_t8.npy"   # written by: python3 -m reid.sift_allpairs
 NEW_SHARE = {"hyena": 0.31, "leopard": 0.31}
@@ -305,7 +305,7 @@ def _v2_names_scores_inliers(query_Z, query_species, query_ids, query_store,
 def make_v1_6(*, sift_dir: Path = DATA_DIR, models_dir: Path = MODELS, mode: str = "auto") -> Path | None:
     """PCA→LDA fused ranking (α=0.5) + v1.5-style placement with SIFT features.
 
-    Validated in scripts/20_validate_v1_6.py (~0.844 / 0.866 on D-021 folds).
+    Validated in scripts/20_validate_v1_3.py (~0.844 / 0.866 on D-021 folds).
     """
     train, test = load_tables()
     raw = load_global_features(train.id)
@@ -383,7 +383,7 @@ def make_v1_7(*, sift_dir: Path = DATA_DIR, models_dir: Path = MODELS, mode: str
     """v1.6 ranking + MLP blend + SIFT bonus; placement with spot counts and test twins.
 
     All model code is in src/reid/models/v1_7.py, the same code that
-    scripts/24_validate_v1_7.py validates. See D-028 and D-029.
+    scripts/24_validate_v1_4.py validates. See D-028 and D-029.
     """
     train, test = load_tables()
     raw = load_global_features(train.id)
@@ -438,7 +438,7 @@ def make_v1_7(*, sift_dir: Path = DATA_DIR, models_dir: Path = MODELS, mode: str
 def make_v1_8(new_share=None, out_file=None, *, version="v1.8", sift_dir: Path = DATA_DIR, models_dir: Path = MODELS, mode: str = "auto") -> Path | None:
     """v1.7's ranking; placement also gets PLDA scores and filtered spot counts; 10 training splits.
 
-    Model code: src/reid/models/v1_8.py (validated by scripts/33_validate_v1_8.py). See D-031.
+    Model code: src/reid/models/v1_8.py (validated by scripts/33_validate_v1_5.py). See D-031.
     """
     new_share = new_share or NEW_SHARE
     out_file = out_file or V1_8_FILE

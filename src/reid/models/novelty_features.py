@@ -1,4 +1,4 @@
-"""Scratch V8 evidence used for v2.7's novelty placement.
+"""Scratch V8 evidence used for v2.4's novelty placement.
 
 Gallery models are fitted on labeled catalogue photos. The keypoint filter is
 fitted on the supplied training scope. Query neighbors contribute unlabeled

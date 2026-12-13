@@ -2,7 +2,7 @@
 
 Run from the repository root:
 
-    python3 scripts/06_validate_v1_4.py
+    python3 scripts/06_validate_v1_1.py
 
 The rank-placement model is trained on simulated queries from one identity
 half and reported on the other; the fold is then reversed.

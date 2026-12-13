@@ -2,7 +2,7 @@
 
 Run from the repository root:
 
-    python3 scripts/38_validate_v1_9.py
+    python3 scripts/38_validate_v1_5a.py
 
 Probe 2 measured about 40% new hyenas and 24% new leopards on the test (probe 1: 31% overall).
 Rows (same ranking, same report splits):

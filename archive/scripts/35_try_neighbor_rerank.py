@@ -28,7 +28,7 @@ names, scores, inliers = ranker.rank(
     v1_5._cache_for(SiftStore("test")), image_ids, v1_5._cache_for(SiftStore("train")))
 names, scores, inliers = neighbor_rerank.rerank(Xt, test.species.to_numpy(), names, scores, inliers)
 
-base_path = ROOT / "submissions/08_v1.8.csv"
+base_path = ROOT / "submissions/08_v1.5.csv"
 base = pd.read_csv(base_path, dtype=str, keep_default_na=False)
 predictions = []
 for i, prediction in enumerate(base.predictions):

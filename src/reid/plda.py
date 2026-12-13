@@ -12,7 +12,7 @@ likelihood ratio "q belongs to this identity" against "q is a new identity":
     with g = n psi / (1 + n psi), all in the diagonalised space.
 
 This is discriminant analysis in the sense of the rules [PS p.11] (Bishop ch. 4 and 12).
-Used in v1.8 only as inputs to the placement model, not to rank animals.
+Used in v1.5 only as inputs to the placement model, not to rank animals.
 """
 
 from __future__ import annotations

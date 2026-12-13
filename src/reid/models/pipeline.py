@@ -1,4 +1,4 @@
-"""v2: exhaustive spot matching fused into the ranking, query photos share evidence,
+"""The evidence-fusion pipeline (v1.6 to v3): exhaustive spot matching fused into the ranking, query photos share evidence,
 and one placement model over descriptor, spot, twin and PLDA clues.
 
 Everything here uses numpy / scipy / scikit-learn / LightGBM only.
@@ -7,33 +7,33 @@ Photos are addressed by *global row*: train rows 0..7162 in train.csv order, the
 rows in test.csv order (the order of reid.sift_allpairs' inlier matrix C).
 
 Ranking (per species):
-  1. photo score = 0.5 * cosine + 0.5 * cosine after PCA->LDA (v1.6)
+  1. photo score = 0.5 * cosine + 0.5 * cosine after PCA->LDA (v1.3)
                    + GAMMA * log(1 + lined-up spots)         [exhaustive: every catalogue photo]
   2. animal score = its best photo.
-  3. (v2.1) pseudo-catalogue: a query whose top animal has >= PSEUDO_SPOTS lined-up spots with
+  3. (v2) pseudo-catalogue: a query whose top animal has >= PSEUDO_SPOTS lined-up spots with
      it becomes an extra photo of that animal; every query's score for an animal is raised to
      its best photo score against those extra photos (itself excluded).
-  4. (v2.1) MLP blend: A <- (1 - MLP_WEIGHT) * A + MLP_WEIGHT * sqrt(P_mlp), with v1.7's
+  4. (v2) MLP blend: A <- (1 - MLP_WEIGHT) * A + MLP_WEIGHT * sqrt(P_mlp), with v1.4's
      MLPClassifier (PCA 256 -> 1,024 ReLU), fitted on the catalogue.
   5. Query photos linked by >= LINK_SPOTS spots or cosine >= LINK_COS (same species) share
      evidence: A <- (A + LAM * mean of linked queries' A) / (1 + LAM).
-Placement: boosted trees on v1.4's inputs + spot block + test twins (v1.7) + PLDA (v1.8)
-+ (v2.1) query-cluster and side-compatibility blocks, inserting new_individual where
-expected MAP@5 is highest (v1.4).
+Placement: boosted trees on v1.1's inputs + spot block + test twins (v1.4) + PLDA (v1.5)
++ (v2) query-cluster and side-compatibility blocks, inserting new_individual where
+expected MAP@5 is highest (v1.1).
 
-VERSION = "v2" switches steps 3-4 and the v2.1 placement blocks off.
+VERSION = "v1.6" switches steps 3-4 and the v2 placement blocks off.
 
-v2.2 adds a learned re-ranker: the K_CAND best animals of v2.1 become candidates, each described by
+v2.1 adds a learned re-ranker: the K_CAND best animals of v2 become candidates, each described by
 per-animal evidence (best raw / LDA cosine, mean of its 3 best photo scores, best and 2nd-best spots,
 #photos with >=4 / >=8 spots, pseudo-catalogue score, MLP probability, linked-query mean, PLDA, #photos,
-#same-side photos, v2.1 score / rank / gap). A LightGBM LambdaRank model (gradient boosting, allowed)
+#same-side photos, v2 score / rank / gap). A LightGBM LambdaRank model (gradient boosting, allowed)
 learned on validation splits of train re-orders them. Placement then runs on the re-ranked list; it is
 trained on splits re-ranked out-of-fold (cross-fitting), so it sees lists like the test's.
 
-v2.9 = v2.8 + reverse-neighbour inputs for every candidate animal (RECIPROCAL), appended after the
-existing re-ranker columns. All are computed from the photo-score matrix S that v2.1 already builds,
+v2.6 = v2.5 + reverse-neighbour inputs for every candidate animal (RECIPROCAL), appended after the
+existing re-ranker columns. All are computed from the photo-score matrix S that v2 already builds,
 on the query set being ranked (unlabelled test photos at submission time, which the rules allow):
-  csls      best CSLS-corrected photo score 2*S - r_query - r_photo (Lample et al., 2018; v2.0 used it
+  csls      best CSLS-corrected photo score 2*S - r_query - r_photo (Lample et al., 2018; v1.5b used it
             for placement only): r_query = mean of the query's 10 best catalogue scores, r_photo = mean
             of the catalogue photo's best RECIP_FRAC of query scores. Penalises "hub" animals.
   rrank     best reverse rank: where this query sits among all queries for the animal's photos, as a
@@ -61,27 +61,27 @@ from . import new_placement, mlp_blend, lda_projection, pairwise_ranker
 GAMMA = 0.08
 LINK_SPOTS, LINK_COS, LAM = 10, 0.70, 0.5
 CLUSTER_SPOTS, CLUSTER_COS = 15, 0.75
-VERSION = "v2.2"
-K_CAND = 20          # v2.3 uses 30 candidates (set by set_version)
+VERSION = "v2.1"
+K_CAND = 20          # v2.1a uses 30 candidates (set by set_version)
 RANKER_SEEDS = [0]   # >1 seed = bag of re-rankers whose scores are averaged
-PASS2 = False        # v2.5: second pass whose pseudo-catalogue comes from pass 1's confident answers
+PASS2 = False        # v2.2: second pass whose pseudo-catalogue comes from pass 1's confident answers
 PAIRWISE = False
 SCRATCH_NOVELTY = False
 PAIRWISE_PLACEMENT = False
-RECIPROCAL = False   # v2.9: reverse-neighbour candidate inputs (see the docstring)
+RECIPROCAL = False   # v2.6: reverse-neighbour candidate inputs (see the docstring)
 RECIP_FEATS = ["csls", "rrank", "mutual", "claim", "sameside"]
 RECIP_FRAC, RECIP_MIN_K, MUTUAL_K = 0.01, 5, 10
-MLP_BAG = 0          # v2.10: number of MLPs in the bag (re-ranker input "mlpbag"); 0 = off
+MLP_BAG = 0          # v2.6a: number of MLPs in the bag (re-ranker input "mlpbag"); 0 = off
 MLP_NOISE, MLP_COPIES = 0.02, 1   # augmentation: 1 noisy copy of every catalogue photo (PCA space, re-normalised)
-OPENSET = False      # v2.11: open-set (kernel density) placement inputs, see openset_features
+OPENSET = False      # v2.6b: open-set (kernel density) placement inputs, see openset_features
 OPENSET_SHRINK = 2   # pseudo-photos pulling each animal's own density towards its species' density
 _OPENSET_CACHE: dict = {}
-SPOTDIST = False     # v2.12: spot counts discounted by each photo's usual count with other animals (+ no-view flag)
+SPOTDIST = False     # v2.7: spot counts discounted by each photo's usual count with other animals (+ no-view flag)
 SPOT_FEATS = ["spotdist", "spotcsls", "noview"]
 SPOT_IMP_K, SPOT_Q_K = 3, 10
-WCA = False          # v2.13: gallery-fitted within-class covariance whitening candidate evidence
+WCA = False          # v3: gallery-fitted within-class covariance whitening candidate evidence
 WCA_SHRINKAGE = 0.5
-TWO_PASS_VERSIONS = ("v2.5", "v2.6", "v2.7", "v2.8", "v2.9", "v2.10", "v2.11", "v2.12", "v2.13")
+TWO_PASS_VERSIONS = ("v2.2", "v2.3", "v2.4", "v2.5", "v2.6", "v2.6a", "v2.6b", "v2.7", "v3")
 PASS2_CONF = 0.8     # placement's P(top-1 is right) needed to join the pass-2 pseudo-catalogue
 PSEUDO_OVERRIDE: dict = {}   # global query row -> animal; replaces the spot-based pseudo set when non-empty
 _MEMO: dict = {}     # (species, query set, catalogue) -> fitted projector / MLP probabilities / PLDA scores
@@ -119,18 +119,18 @@ def _per_animal_max(S, labels, n):
 def set_version(version: str) -> None:
     """Set the shortlist, placement, and second-pass settings for a model version."""
     global VERSION, K_CAND, BLEND_A, PASS2, PAIRWISE, SCRATCH_NOVELTY, PAIRWISE_PLACEMENT, RECIPROCAL, MLP_BAG, OPENSET, SPOTDIST, WCA
-    VERSION = "v2.2" if version == "v2.4" or version in TWO_PASS_VERSIONS else version
-    K_CAND = 30 if version == "v2.3" else 20
-    BLEND_A = 0.5 if version == "v2.4" else 1.0
+    VERSION = "v2.1" if version == "v2.1b" or version in TWO_PASS_VERSIONS else version
+    K_CAND = 30 if version == "v2.1a" else 20
+    BLEND_A = 0.5 if version == "v2.1b" else 1.0
     PASS2 = version in TWO_PASS_VERSIONS
-    PAIRWISE = version in ("v2.6", "v2.7", "v2.8", "v2.9", "v2.10", "v2.11", "v2.12", "v2.13")
-    SCRATCH_NOVELTY = version in ("v2.7", "v2.8", "v2.9", "v2.10", "v2.11", "v2.12", "v2.13")
-    PAIRWISE_PLACEMENT = version in ("v2.8", "v2.9", "v2.10", "v2.11", "v2.12", "v2.13")
-    RECIPROCAL = version in ("v2.9", "v2.10", "v2.11", "v2.12", "v2.13")
-    SPOTDIST = version in ("v2.12", "v2.13")
-    MLP_BAG = 3 if version == "v2.10" else 0
-    OPENSET = version == "v2.11"
-    WCA = version == "v2.13"
+    PAIRWISE = version in ("v2.3", "v2.4", "v2.5", "v2.6", "v2.6a", "v2.6b", "v2.7", "v3")
+    SCRATCH_NOVELTY = version in ("v2.4", "v2.5", "v2.6", "v2.6a", "v2.6b", "v2.7", "v3")
+    PAIRWISE_PLACEMENT = version in ("v2.5", "v2.6", "v2.6a", "v2.6b", "v2.7", "v3")
+    RECIPROCAL = version in ("v2.6", "v2.6a", "v2.6b", "v2.7", "v3")
+    SPOTDIST = version in ("v2.7", "v3")
+    MLP_BAG = 3 if version == "v2.6a" else 0
+    OPENSET = version == "v2.6b"
+    WCA = version == "v3"
 
 
 def _unit(X):
@@ -202,7 +202,7 @@ def fit_catalogue(P: Photos, gallery):
         Zg, ids = P.Z[g], P.ids[g]
         fitted = dict(rows=g, projector=lda_projection.SpeciesProjector(512, 128).fit(Zg, ids),
                       plda=PLDA().fit(Zg, ids))
-        if VERSION != "v2":
+        if VERSION != "v1.6":
             fitted["pca"], fitted["mlp"] = _fit_gallery_mlp(Zg, ids, 0)
         if MLP_BAG:
             fitted["mlp_bag"] = _fit_gallery_mlp_bag(_unit(fitted["pca"].transform(Zg)), ids)
@@ -273,7 +273,7 @@ def rank_species(P: Photos, q, g, sp="", seed=0):
     """Animal scores for queries q (global rows) against catalogue g (global rows), one species.
 
     Returns animals (n_a,), final scores (len(q), n_a), gallery rows sorted by animal, labels,
-    and (v2.2) a dict of per-animal evidence matrices for the re-ranker.
+    and (v2.1) a dict of per-animal evidence matrices for the re-ranker.
     """
     g = g[np.argsort(P.ids[g], kind="stable")]
     animals, labels = np.unique(P.ids[g], return_inverse=True)
@@ -300,14 +300,14 @@ def rank_species(P: Photos, q, g, sp="", seed=0):
         Wq = _apply_wca(Zq, memo["wca_fit"])
         Wg = _apply_wca(Zg, memo["wca_fit"])
         Wsim = Wq @ Wg.T
-    if VERSION != "v2":
+    if VERSION != "v1.6":
         # pseudo-catalogue
         spots = _per_animal_max(Cg, labels, n)
         order = np.argsort(-A, axis=1)
         best, second = order[:, 0], order[:, 1] if n > 1 else order[:, 0]
         rows = np.arange(len(q))
         conf = (spots[rows, best] >= PSEUDO_SPOTS) & (A[rows, best] - A[rows, second] >= PSEUDO_MARGIN)
-        if PSEUDO_OVERRIDE:   # v2.5 pass 2: pseudo-catalogue from pass 1's confident answers instead
+        if PSEUDO_OVERRIDE:   # v2.2 pass 2: pseudo-catalogue from pass 1's confident answers instead
             a_index = {a: k for k, a in enumerate(animals)}
             over = [PSEUDO_OVERRIDE.get(int(r)) for r in q]
             conf = np.array([o is not None and o in a_index for o in over])
@@ -337,7 +337,7 @@ def rank_species(P: Photos, q, g, sp="", seed=0):
             for model in models:
                 assert np.array_equal(model.classes_, animals)
             memo["bagprob"] = np.sqrt(np.mean([model.predict_proba(Xq) for model in models], axis=0)).astype(np.float32)
-        if VERSION in ("v2.2", "v2.3"):
+        if VERSION in ("v2.1", "v2.1a"):
             ev = dict(raw=_per_animal_max(raw, labels, n), lda=_per_animal_max(ldc, labels, n),
                       top3=_per_animal_topk_mean(S, labels, 3), spots1=spots, spots2=_per_animal_kth(Cg, labels, 2),
                       n4=_per_animal_sum((Cg >= 4).astype(np.float32), labels, n),
@@ -349,7 +349,7 @@ def rank_species(P: Photos, q, g, sp="", seed=0):
     deg = W.sum(1, keepdims=True)
     nb = (W.astype(np.float32) @ A) / np.maximum(deg, 1)
     smoothed = np.where(deg > 0, (A + LAM * nb) / (1 + LAM), A)
-    if VERSION in ("v2.2", "v2.3"):
+    if VERSION in ("v2.1", "v2.1a"):
         ev["nb"] = np.where(deg > 0, nb, A)
         if "plda" not in memo:
             memo["plda"] = np.clip(_plda(P, q, g, n)[0], -300, 300)
@@ -382,7 +382,7 @@ def spot_impostor_level(P: Photos, g, labels):
 
 
 def spot_evidence(Cg, imp, labels, n, noview):
-    """v2.12 per-(query, animal) inputs: spots minus the photo's impostor level (and the query's own level)."""
+    """v2.7 per-(query, animal) inputs: spots minus the photo's impostor level (and the query's own level)."""
     L = np.log1p(Cg)
     k = min(SPOT_Q_K, L.shape[1])
     r_q = -np.partition(-L, k - 1, axis=1)[:, :k].mean(1)
@@ -392,7 +392,7 @@ def spot_evidence(Cg, imp, labels, n, noview):
 
 
 def reciprocal_evidence(S, final, labels, n, qside, gside):
-    """v2.9 per-(query, animal) inputs from the photo scores S (q, g) and current animal scores (q, n)."""
+    """v2.6 per-(query, animal) inputs from the photo scores S (q, g) and current animal scores (q, n)."""
     nq, ng = S.shape
     S = np.asarray(S, np.float32)
     kq = min(10, ng)
@@ -466,7 +466,7 @@ def rank(P: Photos, q, g):
 
 
 def candidates(P: Photos, q, g, truth=None):
-    """v2.2: (names (n, K), X (n, K, f), y (n, K) or None, detail) for one query set."""
+    """v2.1: (names (n, K), X (n, K, f), y (n, K) or None, detail) for one query set."""
     _, _, detail = rank(P, q, g)
     names = np.full((len(q), K_CAND), None, dtype=object)
     X = None
@@ -508,12 +508,12 @@ def reranked_features(P: Photos, q, g, names, X, detail, model):
     """Re-rank, then placement features on the new top 5 (+ the ranker's own scores)."""
     rn, rs = rerank(model, names, X)
     names5, sc5 = rn[:, :5], rs[:, :5].astype(np.float32)
-    orig = np.full(names5.shape, -1.0, np.float32)          # v2.1 score of each re-ranked candidate
+    orig = np.full(names5.shape, -1.0, np.float32)          # v2 score of each re-ranked candidate
     for i in range(len(names)):
         pos = {a: j for j, a in enumerate(names[i]) if a is not None}
         orig[i] = [X[i, pos[a], 0] if a in pos else -1.0 for a in names5[i]]
     feats = placement_features(P, q, g, names5, orig, detail)
-    if SPOTDIST:   # v2.12: distinctive-spot evidence of the re-ranked top 3, for the new_individual decision
+    if SPOTDIST:   # v2.7: distinctive-spot evidence of the re-ranked top 3, for the new_individual decision
         base = len(CAND_FEATS) + 6 + extra_feats().index("spotdist")
         sd = np.full((len(names5), 6), -1.0, np.float32)
         for i in range(len(names)):
@@ -522,7 +522,7 @@ def reranked_features(P: Photos, q, g, names, X, detail, model):
                 if a in pos:
                     sd[i, 2 * t:2 * t + 2] = X[i, pos[a], base:base + 2]
         feats = np.column_stack([feats, sd])
-    if WCA:   # v2.13: WCA evidence for the re-ranked top 3, for the new_individual decision
+    if WCA:   # v3: WCA evidence for the re-ranked top 3, for the new_individual decision
         base = len(CAND_FEATS) + 6 + extra_feats().index("wca")
         sw = np.full((len(names5), 3), -1.0, np.float32)
         for i in range(len(names)):
@@ -534,7 +534,7 @@ def reranked_features(P: Photos, q, g, names, X, detail, model):
     return names5, np.column_stack([feats, sc5, sc5[:, :4] - sc5[:, 1:5]])
 
 
-def fit_v22(P: Photos, splits):
+def fit_one_pass(P: Photos, splits):
     """splits: list of (q, g, truth) from train. Returns (ranker on all splits, placement model)."""
     cands = [candidates(P, q, g, t) for q, g, t in splits]
     ranker = fit_ranker([c[1] for c in cands], [c[2] for c in cands])
@@ -566,15 +566,15 @@ def fit_candidate_preferences(ranker, candidates):
     return pairwise_ranker.fit_preference(ranker, features, answers)
 
 
-def fit_v25(P: Photos, splits, *, novelty=None):
-    """v2.5. Pass-1 confident sets for the training splits come from v2.2 models fitted on the *other* half of
+def fit_two_pass(P: Photos, splits, *, novelty=None):
+    """v2.2. Pass-1 confident sets for the training splits come from v2.1 models fitted on the *other* half of
     the splits (cross-fitting); pass-2 re-ranker and placement are then fitted on pass-2 candidates."""
     if SCRATCH_NOVELTY and novelty is None:
-        raise ValueError("Scratch novelty features are required for v2.7 and v2.8")
+        raise ValueError("Scratch novelty features are required for v2.4 and v2.5")
     half = len(splits) // 2
     PSEUDO_OVERRIDE.clear()
-    pass1 = fit_v22(P, splits)
-    fold_models = (fit_v22(P, splits[half:]), fit_v22(P, splits[:half]))   # predict splits[:half], splits[half:]
+    pass1 = fit_one_pass(P, splits)
+    fold_models = (fit_one_pass(P, splits[half:]), fit_one_pass(P, splits[:half]))   # predict splits[:half], splits[half:]
     overrides = []
     for i, (q, g, _) in enumerate(splits):
         overrides.append(_confident(P, q, g, *fold_models[0 if i < half else 1], PASS2_CONF))
@@ -617,13 +617,13 @@ def fit_v25(P: Photos, splits, *, novelty=None):
 
 
 def blend_placement_probabilities(baseline, pairwise):
-    """v2.8 blends v2.7's placement probabilities with the pairwise-aware head."""
+    """v2.5 blends v2.4's placement probabilities with the pairwise-aware head."""
     return 0.80 * baseline + 0.20 * pairwise
 
 
-def predict_v25(P: Photos, q, g, models, *, novelty=None):
+def predict_two_pass(P: Photos, q, g, models, *, novelty=None):
     if models.get("scratch_novelty") and novelty is None:
-        raise ValueError("Scratch novelty features are required for v2.7 and v2.8")
+        raise ValueError("Scratch novelty features are required for v2.4 and v2.5")
     over = _confident(P, q, g, *models["pass1"], PASS2_CONF)
     PSEUDO_OVERRIDE.clear()
     PSEUDO_OVERRIDE.update(over)
@@ -650,7 +650,7 @@ def predict_v25(P: Photos, q, g, models, *, novelty=None):
     return guesses, probs
 
 
-def predict_v22(P: Photos, q, g, ranker, placement):
+def predict_one_pass(P: Photos, q, g, ranker, placement):
     names, X, _, detail = candidates(P, q, g)
     n5, f = reranked_features(P, q, g, names, X, detail, ranker)
     guesses, probs = predict(placement, n5, f)
@@ -751,7 +751,7 @@ def placement_features(P: Photos, q, g, names, scores, detail):
             spot_features(P, q, names, detail),
             mlp_blend.twin_features(P.Z[q], P.species[q], names, scores),
             plda_features(P, q, names, detail)]
-    if VERSION != "v2":
+    if VERSION != "v1.6":
         cols += [cluster_features(P, q, names, scores, detail), side_features(P, q, g, names)]
     if OPENSET:
         cols.append(openset_features(P, q, names, detail))
@@ -796,7 +796,7 @@ def _openset_reference(P: Photos, g, labels):
 
 
 def openset_features(P: Photos, q, names, detail):
-    """v2.11 open-set inputs (kernel density estimates, allowed): for the top 3 animals, is this query's score
+    """v2.6b open-set inputs (kernel density estimates, allowed): for the top 3 animals, is this query's score
     what a real match to *this* animal looks like, or what a different animal looks like?
 
     Per candidate: species log-likelihood ratio log p_genuine(s) - log p_impostor(s); the same with the animal's
@@ -847,7 +847,7 @@ def fit_placement(features, labels):
 
 
 NEW_PRIOR = None   # if set (e.g. 0.311), rescale P(new) so its mean over the query set equals this (hurts)
-BLEND_A, BLEND_SPOTS, BLEND_COS = 1.0, 15, 0.80   # v2.4: P(new) <- a*P(new) + (1-a)*cluster mean
+BLEND_A, BLEND_SPOTS, BLEND_COS = 1.0, 15, 0.80   # v2.1b: P(new) <- a*P(new) + (1-a)*cluster mean
 
 
 def cluster_blend(P: Photos, q, probs, a=None):

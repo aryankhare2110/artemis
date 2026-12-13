@@ -1,6 +1,6 @@
 # How Artemis works
 
-This page explains the final model (v2.13): the problem, what the data looks like, how we measured progress, and each step of the pipeline. For how we got here, see [experiments.md](experiments.md).
+This page explains the final model (v3): the problem, what the data looks like, how we measured progress, and each step of the pipeline. For how we got here, see [experiments.md](experiments.md).
 
 ## The problem
 

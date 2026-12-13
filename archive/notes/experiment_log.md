@@ -1,3 +1,5 @@
+> Written during the project, with the version numbers we used then (v1.4, v2.13 …). The repository now uses cleaner numbers; [archive/README.md](../README.md) maps old to new.
+
 # Experiment log — v2.1 to v2.9
 
 Continues `notes/PROJECT.md` §4 (v0–v1.8, then v2 / v2.1). Index: [experiments/README.md](../experiments/README.md).
@@ -84,7 +86,7 @@ Thinned: **0.8673 / 0.8678 (0.8676)** vs v2.1 0.8478. **+0.019**. That is the ga
 
 Frozen at 15 leaves, truncation 5, 400 trees. Nearby settings were 0.868–0.873; the idea is robust, the leaf/truncation pair is not the story.
 
-**v2.2** = `src/reid/models/v2.py` (`fit_v22` / `predict_v22`). Submission `submissions/12_v2.2.csv`. Fallback upload.
+**v2.2** = `src/reid/models/v2.py` (`fit_v22` / `predict_v22`). Submission `submissions/12_v2.1.csv`. Fallback upload.
 
 Logs: `nay_validate_v2.2.txt`, `nay_thin_v2.2_tune0.txt`, `nay_make_v2.2.txt`.
 
@@ -94,7 +96,7 @@ Logs: `nay_validate_v2.2.txt`, `nay_thin_v2.2_tune0.txt`, `nay_make_v2.2.txt`.
 
 These are part of the journey. Each was a real change, scored on the same thinned ruler, and dropped because it did not beat v2.2. The code still runs them (`../scripts/03_validate.py --version v2.3` / `v2.4`, `--ranker-seeds 5`, `--new-prior`).
 
-**v2.3 — 30 candidates instead of 20.** The true animal is sometimes ranked 21st–30th under v2.1, so a longer list might let the re-ranker rescue it. Thinned **0.8683** vs v2.2 **0.8676**. Noise. `submissions/13_v2.3.csv` kept as a backup; public **0.86**. Holdout: 0.88059, below v2.2's 0.88426. Log: `nay_thin_v2.3_tune0.txt`.
+**v2.3 — 30 candidates instead of 20.** The true animal is sometimes ranked 21st–30th under v2.1, so a longer list might let the re-ranker rescue it. Thinned **0.8683** vs v2.2 **0.8676**. Noise. `submissions/13_v2.1a.csv` kept as a backup; public **0.86**. Holdout: 0.88059, below v2.2's 0.88426. Log: `nay_thin_v2.3_tune0.txt`.
 
 **Bagged re-ranker.** LightGBM samples 80% of rows and columns, so one seed is a bit noisy. Five seeds, scores averaged: **0.8664** vs single-seed 0.8676. Seed noise was already small. Log: `nay_thin_v2.2_bag5.txt`.
 
@@ -118,7 +120,7 @@ The first pseudo-catalogue (spot-based) was the only earlier change that moved t
 
 Thinned numpy (`../scripts/03_validate.py --version v2.5 --thin-report 3`): **0.8702 / 0.8698 (0.8700)** vs v2.2 0.8676. Better on both halves. **+0.002**.
 
-**v2.5** = `fit_v25` / `predict_v25`. Submission `submissions/14_v2.5.csv`. Recommended upload; v2.2 is the fallback. Expected public ≈ 0.862 (thin − 0.008, calibrated on v2.1 and v2.3). v2.5 has not been scored on the local holdout.
+**v2.5** = `fit_v25` / `predict_v25`. Submission `submissions/14_v2.2.csv`. Recommended upload; v2.2 is the fallback. Expected public ≈ 0.862 (thin − 0.008, calibrated on v2.1 and v2.3). v2.5 has not been scored on the local holdout.
 
 Logs: `nay_thin_v2.5.txt`, `nay_make_v2.5.txt`.
 
@@ -212,7 +214,7 @@ instead of 20.
 | Change | +0.0009 | +0.0015 | **+0.0012** | +0.003 / +0.001 | −0.002 / +0.003 |
 
 Better on both halves, and known animals improve as intended, but the gain is below the +0.002 bar on both,
-the same size as the v2.6–v2.8 steps. It was uploaded anyway as a check (`submissions/17_v2.9.csv`,
+the same size as the v2.6–v2.8 steps. It was uploaded anyway as a check (`submissions/17_v2.6.csv`,
 built on the Mac, log `mac_make_v2.9.txt`; 99 of 2,791 first guesses differ from v2.8, `new_individual` first for
 38.2%). **Public: 0.87308**, against v2.8's 0.87052 (+0.0026). Local and public agree in direction, so **v2.9 is the
 final upload; v2.8 is the fallback** (D-046). (v2.8 here scores 0.8747 vs 0.87383 on the teammates' machines: library versions differ,
@@ -222,7 +224,7 @@ which is why both versions were rerun side by side.)
 python3 ../scripts/03_validate.py --version v2.9 --thin-report 3 --sift-dir /path/to/raw-sift
 ```
 
-`python3 scripts/13_make_submission.py v2.9` writes `submissions/17_v2.9.csv`.
+`python3 scripts/13_make_submission.py v2.9` writes `submissions/17_v2.6.csv`.
 
 ---
 
@@ -339,5 +341,5 @@ per near-duplicate group):
 | **v2.13** | **0.8770 ± 0.0099** | **0.8783 ± 0.0130** | **0.8776** |
 
 The observed validation mean gain is +0.0013, positive in both directions but small relative to run variation.
-Submission `19_v2.13.csv` has 2,791 rows and passed the submission checker. Its final Kaggle score
+Submission `19_v3_first_run.csv` has 2,791 rows and passed the submission checker. Its final Kaggle score
 was **0.87717**, +0.00409 over the previous public score of 0.87308.

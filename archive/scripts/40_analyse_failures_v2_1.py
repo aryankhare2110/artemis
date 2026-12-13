@@ -3,7 +3,7 @@
 Input: the per-query dump written by
     python3 ../scripts/03_validate.py --version v2.2 --thin-report 3 --thin-tune 3 --dump cache/dump_v2.2_thin3.pkl
 Usage:
-    python3 scripts/40_analyse_failures_v2.py cache/dump_v2.2_thin3.pkl
+    python3 scripts/40_analyse_failures_v2_1.py cache/dump_v2.2_thin3.pkl
 Weights: each report split's species blocks are weighted to the test's species mix, splits averaged.
 """
 

@@ -1,20 +1,20 @@
-"""v1.7: v1.6's ranking + an MLP blend + a SIFT bonus; placement also sees test twins.
+"""v1.4: v1.3's ranking + an MLP blend + a SIFT bonus; placement also sees test twins.
 
 Ranking (which animals, in which order):
-  1. Per photo pair, v1.6's score: 0.5 * cosine + 0.5 * cosine after PCA→LDA (lda_projection).
+  1. Per photo pair, v1.3's score: 0.5 * cosine + 0.5 * cosine after PCA→LDA (lda_projection).
      Each animal scores its best photo.
   2. Blend in an MLP classifier trained on the catalogue photos:
-     score = (1 - MLP_WEIGHT) * v1.6 score + MLP_WEIGHT * sqrt(P_mlp(animal)).
+     score = (1 - MLP_WEIGHT) * v1.3 score + MLP_WEIGHT * sqrt(P_mlp(animal)).
   3. For the top SHORTLIST animals, count lined-up SIFT spots against each animal's
      N_PHOTOS closest photos (spot_counts._match_inliers) and add SIFT_GAMMA * log(1 + count).
 
-Placement (where new_individual goes): v1.5's inputs (scores, photo counts, viewpoint,
+Placement (where new_individual goes): v1.2's inputs (scores, photo counts, viewpoint,
 spot counts) plus, if TWINS, how similar the photo is to the *other query photos*
 (a new animal has all its photos in the test set). See D-028.
 
 Everything that learns (LDA, MLP, placement model) is fitted on catalogue photos or on
-validation splits of train only. archive/scripts/24_validate_v1_7.py and
-archive/scripts/13_make_submission.py v1.7 both use this module.
+validation splits of train only. archive/scripts/24_validate_v1_4.py and
+archive/scripts/13_make_submission.py v1.4 both use this module.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from sklearn.preprocessing import StandardScaler
 from ..data import cosine, unit_length
 from . import new_placement, spot_counts, lda_projection
 
-# Settings chosen on the D-021 folds (PROJECT.md §4, v1.7).
+# Settings chosen on the D-021 folds (PROJECT.md §4, v1.4).
 SIGNED_SQRT = False
 LDA_PCA, LDA_DIM, LDA_ALPHA = 512, 128, 0.5
 MLP_PCA, MLP_HIDDEN, MLP_L2, MLP_WEIGHT = 256, 1024, 1e-3, 0.10

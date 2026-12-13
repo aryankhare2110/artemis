@@ -2,7 +2,7 @@
 
 Run from the repository root:
 
-    python3 scripts/05_validate_v1_3.py
+    python3 scripts/05_check_threshold_split.py
 
 The v1 ranking model stays unchanged. Each fold tunes thresholds using queries
 from one identity half and reports on the other. The opposite half remains in

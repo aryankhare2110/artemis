@@ -2,7 +2,7 @@
 
 Run from the repository root:
 
-    /usr/local/bin/python3 scripts/15_try_lda_v1_4.py
+    /usr/local/bin/python3 scripts/15_try_lda_v1_1.py
 """
 
 from __future__ import annotations
