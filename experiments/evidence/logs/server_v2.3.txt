@@ -1,3 +1,0 @@
-v2.3: START gallery-only fitting; 4529 gallery, 1493 queries, 10 inner splits; query labels excluded
-v2.3: fitted ranker + placement; predicting holdout
-v2.3: DONE overall=0.880721 known=0.863673 new=0.918647 [137s]; wrote local_holdout/results/server_20261125_123600/v2.3.json

@@ -1,4 +1,4 @@
-"""Local validation split (decision log D-012 in notes/PROJECT.md).
+"""Local validation split (decision log D-012 in archive/notes/project_log.md).
 
 Plain-language version: we hide part of the training data and pretend it is
 the test set.

@@ -1,4 +1,4 @@
-"""MAP@5 scorer and submission checker (decision log D-005 in notes/PROJECT.md).
+"""MAP@5 scorer and submission checker (decision log D-005 in archive/notes/project_log.md).
 
 MAP@5 in plain words: for each photo we give up to 5 guesses, best first. If the
 right answer is guess number k we get 1/k points (1, 1/2, 1/3, 1/4, 1/5), and 0

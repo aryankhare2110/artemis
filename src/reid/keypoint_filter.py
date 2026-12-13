@@ -22,7 +22,7 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 
 from .data import cosine
 
-RATIO, TOL_PX, RANSAC_ITERS = 0.75, 12.0, 40  # same matcher settings as v1_5._match_inliers
+RATIO, TOL_PX, RANSAC_ITERS = 0.75, 12.0, 40  # same matcher settings as spot_counts._match_inliers
 KEEP_FRACTION = 0.5
 
 

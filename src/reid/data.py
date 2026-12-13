@@ -1,4 +1,4 @@
-"""Loading the competition data (decision log D-002, D-016 in notes/PROJECT.md).
+"""Loading the competition data (decision log D-002, D-016 in archive/notes/project_log.md).
 
 Plain-language summary:
   * train.csv / test.csv are read as text; only empty cells count as missing.
