@@ -46,7 +46,7 @@ Up to v1.4, local scores ran about 0.05 above Kaggle: our validation was too eas
 
 The re-ranker (v2.1) was the largest single step, +0.019 locally. After it, gains were small and close to the ±0.002 run-to-run noise. We kept a step only when it improved both validation halves.
 
-v3 was first uploaded as a run scoring 0.87717 ([`archive/submissions/19_v3_first_run.csv`](../archive/submissions/19_v3_first_run.csv)). The final run, [`submissions/v3.csv`](../submissions/v3.csv), scored 0.88238. The two files differ in 24 of 2,791 rows, and never in the first guess.
+v3 was first uploaded as a run scoring 0.87717 ([`archive/submissions/19_v3_first_run.csv`](../archive/submissions/19_v3_first_run.csv)). The final run, [`submissions/v3.csv`](../submissions/v3.csv), scored 0.88238 on the public leaderboard and 0.89407 on the private one, which decided the final ranking. The two files differ in 24 of 2,791 rows, and never in the first guess.
 
 ## Other ideas that didn't work
 

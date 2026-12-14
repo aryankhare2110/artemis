@@ -55,7 +55,7 @@ v1, v2 and v3 are the three report models. The steps between them are numbered f
 | `18_v2.7.csv` | + spot distinctiveness | not uploaded |
 | `19_v3_first_run.csv` | + whitening, first run | 0.87717 |
 
-The final v3 run, which scored 0.88238, is [`../submissions/v3.csv`](../submissions/v3.csv).
+The final v3 run, which scored 0.88238 public and 0.89407 private, is [`../submissions/v3.csv`](../submissions/v3.csv).
 
 ## Old script numbers
 

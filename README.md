@@ -7,7 +7,7 @@
 Given a new photo of a hyena or a leopard, Artemis names the individual animal it shows, or says it is an animal nobody has catalogued yet (`new_individual`). Every animal's coat pattern is unique, like a fingerprint. Artemis compares a photo with a catalogue of 7,163 labelled photos of 550 animals and returns five ranked guesses.
 
 ![Kaggle](https://img.shields.io/badge/Kaggle-top%205%20in%20our%20batch-20BEFF?logo=kaggle&logoColor=white)
-![MAP@5](https://img.shields.io/badge/public%20MAP%405-0.882-success)
+![MAP@5](https://img.shields.io/badge/private%20MAP%405-0.894-success)
 <br>
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![NumPy](https://img.shields.io/badge/NumPy-013243?logo=numpy&logoColor=white)
@@ -23,7 +23,7 @@ Given a new photo of a hyena or a leopard, Artemis names the individual animal i
 
 ## The challenge
 
-This started as a university machine-learning course project, run as a Kaggle competition. **We finished in the top 5 of our batch.** The rules allowed only classical machine learning: no deep-learning frameworks, no pretrained models and no new features computed from the images. Each photo came only as precomputed numbers:
+This started as a university machine-learning course project, run as a Kaggle competition. **We finished in the top 5 of our batch, with a final private-leaderboard MAP@5 of 0.894.** The rules allowed only classical machine learning: no deep-learning frameworks, no pretrained models and no new features computed from the images. Each photo came only as precomputed numbers:
 
 - a **global descriptor** of 2,152 numbers summarising the whole photo;
 - up to 500 **SIFT keypoints**: small points on the coat, each with a position and a 128-number description.
@@ -39,6 +39,8 @@ About 31% of test photos show animals that aren't in the catalogue, so the model
 | | v1, baseline | Cosine nearest neighbour; `new_individual` first when the best match is below a fixed threshold | 0.76892 |
 | | v2, evidence fusion | PCA→LDA similarity, SIFT matches against every photo, an MLP, a pseudo-catalogue, and a learned decision on where `new_individual` goes | 0.84707 |
 | **★** | **v3, final** | **A LightGBM LambdaRank model re-orders the 20 best candidates using per-animal evidence; refined new/known placement** | **0.88238** |
+
+On the private leaderboard, which decides the final ranking and scores the other 70% of test photos, v3 scored **0.89407**.
 
 v1, v2 and v3 are the three models. The steps between them are numbered v1.1, v1.2 … and v2.1, v2.2 …, and a letter (v2.1a) marks a side branch we tried and didn't carry forward.
 
@@ -60,24 +62,22 @@ The final model is near-perfect when coat spots match and weak when they can't: 
 
 ## How the final model works
 
+```mermaid
+flowchart LR
+    Q([query photo]) --> S["1 · Score<br/>every catalogue photo"]
+    S --> T["2 · Shortlist<br/>the 20 best animals"]
+    T --> R["3 · Re-rank<br/>LightGBM LambdaRank"]
+    R --> P["4 · Place<br/>new_individual"]
+    P --> O([five ranked guesses])
+    P -. "pass 2: confident test photos<br/>join the catalogue" .-> S
 ```
-query photo
-   │
-   ▼
-1. Score every catalogue photo     0.5 × cosine + 0.5 × LDA cosine + 0.08 × log(1 + matched SIFT spots)
-   │                               an MLP, similar test photos and confident test photos add evidence
-   ▼
-2. Shortlist the 20 best animals
-   │
-   ▼
-3. Re-rank them                    LightGBM LambdaRank on ~30 clues per animal: spot counts and how
-   │                               distinctive they are, reverse-neighbour signals, whitened similarity …
-   ▼
-4. Place new_individual            boosted trees estimate P(new) and put it where the expected score is highest
-   │
-   ▼
-five ranked guesses
-```
+
+| Step | What it does | How |
+|---|---|---|
+| **1 · Score** | Compares the query with every catalogue photo | `0.5 × cosine + 0.5 × LDA cosine + 0.08 × log(1 + matched SIFT spots)`, plus an MLP and evidence from similar test photos |
+| **2 · Shortlist** | Keeps the 20 most likely animals | The right animal is in this list for 94% of known queries |
+| **3 · Re-rank** | Reorders those 20 | LightGBM LambdaRank on 29 clues per animal: spot counts and how distinctive they are, reverse-neighbour signals, whitened similarity |
+| **4 · Place `new_individual`** | Decides where "new animal" goes among the five guesses | Boosted trees estimate P(new), and it goes in the slot with the highest expected MAP@5 |
 
 The whole pipeline runs twice. After the first pass, test photos the model is confident about join the catalogue as extra reference photos.
 
@@ -131,7 +131,7 @@ src/reid/
     new_placement.py        where to insert new_individual (expected MAP@5)
     pairwise_ranker.py      "right animal vs strongest rival" preferences
     novelty_features.py     extra new-versus-known evidence
-submissions/v3.csv          the final Kaggle submission (public MAP@5 0.88238)
+submissions/v3.csv          the final Kaggle submission (MAP@5: public 0.88238, private 0.89407)
 docs/                       method, experiment history and figures (figures/make_figures.py)
 archive/                    everything else from the course project (see archive/README.md)
 ```
