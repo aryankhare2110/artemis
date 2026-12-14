@@ -29,7 +29,7 @@ Four findings shaped everything else:
 3. **Left and right flanks differ.** They show different parts of the coat, so a catalogue with only the other flank gives little to match.
 4. **Train has bursts of near-identical photos; test does not.** 15.3% of train photos have a near-twin in train (cosine above 0.9), against 1.0% of test photos. Test photos come from different occasions than the catalogue. A random hold-out of train photos is therefore far too easy.
 
-![Best-match similarity](best_match_similarity.png)
+<img alt="Best-match similarity for known train photos, the same photos acting as new animals, and test photos" src="figures/best_match_similarity.png">
 
 *How close each photo's best catalogue match is. Blue: known animals in train. Orange: the same photos with their own animal hidden, acting as new animals. Green: test photos, which sit between the two.*
 
@@ -69,6 +69,11 @@ An animal's score is its best photo's score. Three more sources add evidence:
 ### 2. Shortlist and re-rank
 
 The 20 best animals become candidates. For 94% of known queries the right animal is somewhere in these 20. Often, though, it isn't first.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/shortlist_dark.png">
+  <img alt="Rank of the right animal before re-ranking: 81.0% first, 6.7% 2nd–4th, 3.5% 5th–10th, 2.4% 11th–20th, 6.4% outside the top 20" src="figures/shortlist_light.png">
+</picture>
 
 Each candidate is described by 29 clues:
 
